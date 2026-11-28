@@ -10,6 +10,9 @@ no frameworks, no packages.
 ```sh
 python3 serve.py          # serves on http://127.0.0.1:8765
 python3 serve.py 9000     # custom port
+python3 serve.py --port 9000 --host 0.0.0.0   # flags (override positional)
+HOST=0.0.0.0 PORT=9000 python3 serve.py       # env vars
+docker compose up --build  # container (binds 0.0.0.0:8765, see README.md)
 ```
 
 Open http://127.0.0.1:8765 in a browser. `serve.py` serves the static files
@@ -17,6 +20,11 @@ and reverse-proxies `GET /api/v1/models` to the gateway (same-origin, bypassing
 the gateway's lack of CORS). The app can also be opened directly from
 `file://`: it will attempt a direct fetch and show a friendly error state if
 the gateway does not send CORS headers (today it does not).
+
+`HOST` (default `127.0.0.1`) and `PORT` (default `8765`) are also read from the
+environment; `--port`/`-p` and `--host`/`-H` flags override them, and the
+positional port argument is overridden by `--port`. In Docker the image sets
+`HOST=0.0.0.0` so the port can be published.
 
 ## Constraints
 
@@ -54,6 +62,10 @@ the gateway does not send CORS headers (today it does not).
 | `index.html` | Markup: header, search, age filter, table skeleton, status areas |
 | `styles.css` | Dark theme (CSS custom properties) |
 | `app.js` | All app logic (classic script, `defer`) |
+| `Dockerfile` | Container image (non-root, `HOST=0.0.0.0`, `PORT=8765`, healthcheck) |
+| `docker-compose.yaml` | Compose: builds the image, publishes `8765:8765` |
+| `.dockerignore` | Keeps Docker build context to the app files |
+| `README.md` | User-facing description and run instructions |
 
 ## Manual validation checklist
 
@@ -78,3 +90,5 @@ the gateway does not send CORS headers (today it does not).
 - Tooltips stay within viewport; pricing "+N" tooltip lists extra keys as labeled rows (human-readable label, right-aligned value), sorted alphabetically; a zero `discount` is hidden, and no button is shown when nothing remains.
 - `serve.py`: 404 for missing statics, 405 for POST-to-proxy, upstream outage
   → understandable JSON error, port-in-use message.
+- Docker: `docker compose up --build` serves the app on `http://127.0.0.1:8765`
+  with the same `/api/v1/models` proxy; container runs as non-root.

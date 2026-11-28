@@ -1,10 +1,41 @@
-# Kilo AI Models — Docker
+# Kilo AI Models
 
-Runs the Kilo AI Models table (static files + `/api/v1/models` reverse proxy) in a
-container. No persistent storage: models are fetched live from the Kilo AI gateway
-on every page load.
+A single-page, zero-dependency web app that lists every LLM model on the Kilo AI
+gateway (`https://ai-gateway.kilo.ai/api/v1/models`, no auth) in a sortable,
+searchable, dark-theme table. Vanilla HTML/CSS/JS — no build step, no frameworks,
+no packages.
 
-## Build & run
+## Features
+
+- Sortable columns (name, pricing, context, input/output modalities, created,
+  expires) with unknown values sorted last in both directions
+- Live search across name, id and description
+- Release-age filter (Any / 1 Week / 1 Month / 3 Month / 6 Month / 1 Year),
+  with the selection persisted in `localStorage`
+- Per-model pricing (input/output) with a "+N" chip for extra pricing keys,
+  shown as a labeled tooltip (sorted alphabetically; zero `discount` hidden)
+- Free/paid indicator, deprecated badge for expiring models, copy-to-clipboard
+  for the model id, description tooltip
+- Graceful `file://` fallback: tries a direct fetch and shows a friendly error
+  state with instructions (the gateway does not send CORS headers today)
+
+## Run locally
+
+Requires Python 3 (stdlib only). From the project folder:
+
+```sh
+python3 serve.py          # http://127.0.0.1:8765
+python3 serve.py 9000     # custom port
+```
+
+`serve.py` serves the static files and reverse-proxies `GET /api/v1/models` to
+the gateway (same-origin, bypassing the gateway's lack of CORS).
+
+Configuration: `HOST` / `PORT` environment variables (defaults `127.0.0.1` /
+`8765`), or `--host`/`-H` and `--port`/`-p` flags (flags override env vars and
+the positional port argument).
+
+## Run with Docker
 
 ```sh
 docker compose up --build
@@ -12,24 +43,26 @@ docker compose up --build
 
 Then open http://127.0.0.1:8765
 
-## Build only
+Build only:
 
 ```sh
 docker build -t kilo-ai-models .
 docker run --rm -p 8765:8765 kilo-ai-models
 ```
 
-## Stop
+Stop:
 
 ```sh
 docker compose down
 ```
 
-## Configuration
+In the image, `HOST` defaults to `0.0.0.0` so the port can be published and
+`PORT` to `8765`. Override either with `-e` or in `docker-compose.yaml` (e.g.
+`"9000:8765"` publishes container port `8765` on host port `9000`).
 
-Environment variables (set in `docker-compose.yaml` or passed with `-e`):
+## Notes
 
-- `PORT` — port the server listens on inside the container (default: `8765`).
-  The published port in `docker-compose.yaml` maps to it, e.g. `"9000:8765"`.
-- `HOST` — interface to bind (default: `0.0.0.0` in the image; `127.0.0.1` outside
-  Docker). No need to change it unless you know what you're doing.
+- No persistent storage: models are fetched live from the Kilo AI gateway on
+  every page load.
+- The container runs as a non-root user and includes a `HEALTHCHECK`; see
+  `Dockerfile`.
