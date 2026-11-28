@@ -27,7 +27,11 @@ the gateway does not send CORS headers (today it does not).
 - All API strings pass through `escapeHtml()` before insertion.
 - Defensive field access everywhere (model-specific keys appear/disappear).
 - Persist state under the single localStorage key `kilo-models-table:v1`
-  (`{sortField, sortDir, search}`), try/catch-guarded.
+  (`{sortField, sortDir, search, age}`), try/catch-guarded.
+- Release-age filter: `age` is one of `any`, `1w`, `1m`, `3m`, `6m`, `1y`.
+  Non-`any` values keep only models whose `created` (unix seconds) falls
+  inside the window (7 / 30 / 90 / 180 / 365 days); models with unknown
+  `created` are excluded. Filter state is part of the persisted state.
 
 ## API edge-case notes
 
@@ -47,7 +51,7 @@ the gateway does not send CORS headers (today it does not).
 | File | Purpose |
 |---|---|
 | `serve.py` | Stdlib HTTP server: static files + `/api/v1/models` reverse proxy |
-| `index.html` | Markup: header, search, table skeleton, status areas |
+| `index.html` | Markup: header, search, age filter, table skeleton, status areas |
 | `styles.css` | Dark theme (CSS custom properties) |
 | `app.js` | All app logic (classic script, `defer`) |
 
@@ -64,6 +68,12 @@ the gateway does not send CORS headers (today it does not).
   field+direction.
 - Search: one match each in `name`/`id`/`description`; count updates; reload
   restores; Escape clears.
+- Age filter: `Any`/`1 Week`/`1 Month`/`3 Month`/`6 Month`/`1 Year` buttons;
+  active button shows the accent highlight and `aria-pressed="true"`;
+  rows only include models with `created` inside the window (unknown
+  `created` excluded); count line and empty-state message include the
+  active window; selection persists across reload; clear button resets
+  search + age together.
 - Copy icon → clipboard contains the `id`; execCommand fallback works.
 - Tooltips stay within viewport; pricing "+N" tooltip lists extra keys.
 - `serve.py`: 404 for missing statics, 405 for POST-to-proxy, upstream outage

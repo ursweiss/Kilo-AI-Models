@@ -121,6 +121,61 @@ body {
   white-space: nowrap;
 }
 
+/* ---- release-age filter ---- */
+
+.age-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.age-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.age-filter-buttons {
+  display: flex;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 3px;
+}
+
+.age-filter-buttons button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.age-filter-buttons button:hover { color: var(--text); }
+
+.age-filter-buttons button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.age-filter-buttons button.active {
+  color: #0d1117;
+  background: var(--accent);
+}
+
+.age-filter-buttons button.active:hover { color: #0d1117; }
+
 /* ---- status areas ---- */
 
 .status-area { margin-bottom: 16px; }
@@ -559,6 +614,9 @@ button.chip:focus-visible {
   .app { padding: 16px 12px 24px; }
   .controls { flex-direction: column; align-items: stretch; }
   .search-wrap { max-width: none; }
+  .age-filter { align-items: stretch; flex-direction: column; gap: 6px; }
+  .age-filter-label { text-align: center; }
+  .age-filter-buttons { overflow-x: auto; max-width: 100%; }
   .status-line { text-align: center; }
   .table-wrapper { max-height: calc(100vh - 160px); }
 }

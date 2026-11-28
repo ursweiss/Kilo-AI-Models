@@ -25,6 +25,17 @@
       <input id="search" type="search" placeholder="Search name, id, or description…"
              autocomplete="off" spellcheck="false" aria-label="Search models">
     </div>
+    <div class="age-filter" role="group" aria-label="Release date filter">
+      <span class="age-filter-label">Released</span>
+      <div class="age-filter-buttons">
+        <button type="button" data-age="any" aria-pressed="true">Any</button>
+        <button type="button" data-age="1w" aria-pressed="false">1 Week</button>
+        <button type="button" data-age="1m" aria-pressed="false">1 Month</button>
+        <button type="button" data-age="3m" aria-pressed="false">3 Month</button>
+        <button type="button" data-age="6m" aria-pressed="false">6 Month</button>
+        <button type="button" data-age="1y" aria-pressed="false">1 Year</button>
+      </div>
+    </div>
     <p class="status-line" id="status-line" role="status" aria-live="polite"></p>
   </div>
 
@@ -44,7 +55,7 @@
 
     <div id="empty-state" class="state-box empty-box" hidden>
       <p class="empty-text" id="empty-text"></p>
-      <button id="clear-btn" type="button" class="btn">Clear search</button>
+      <button id="clear-btn" type="button" class="btn">Clear filters</button>
     </div>
   </div>
 

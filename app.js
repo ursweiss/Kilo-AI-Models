@@ -8,13 +8,32 @@
   var KNOWN_FIELDS = ["name", "pricing", "context", "input", "output", "created", "expires"];
   var EXTRA_KEYS = ["request", "image", "web_search", "internal_reasoning", "input_cache_read", "input_cache_write", "discount"];
 
+  // Release-age filter: id, label and the trailing window (seconds) it matches.
+  // "any" disables the filter. A model is only included when its `created`
+  // falls inside the window; models with unknown `created` are excluded.
+  var AGE_OPTIONS = [
+    { id: "any", label: "Any", seconds: null },
+    { id: "1w", label: "1 Week", seconds: 7 * 24 * 3600 },
+    { id: "1m", label: "1 Month", seconds: 30 * 24 * 3600 },
+    { id: "3m", label: "3 Month", seconds: 90 * 24 * 3600 },
+    { id: "6m", label: "6 Month", seconds: 180 * 24 * 3600 },
+    { id: "1y", label: "1 Year", seconds: 365 * 24 * 3600 }
+  ];
+
+  function ageOption(id) {
+    for (var i = 0; i < AGE_OPTIONS.length; i++) {
+      if (AGE_OPTIONS[i].id === id) return AGE_OPTIONS[i];
+    }
+    return AGE_OPTIONS[0];
+  }
+
   var COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
   var INFO_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1.05" fill="currentColor"/></svg>';
 
   // ---- state --------------------------------------------------------------
 
   function loadState() {
-    var defaults = { sortField: "name", sortDir: "asc", search: "" };
+    var defaults = { sortField: "name", sortDir: "asc", search: "", age: "any" };
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaults;
@@ -23,7 +42,8 @@
       return {
         sortField: KNOWN_FIELDS.indexOf(parsed.sortField) !== -1 ? parsed.sortField : defaults.sortField,
         sortDir: parsed.sortDir === "asc" || parsed.sortDir === "desc" ? parsed.sortDir : defaults.sortDir,
-        search: typeof parsed.search === "string" ? parsed.search : ""
+        search: typeof parsed.search === "string" ? parsed.search : "",
+        age: AGE_OPTIONS.some(function (o) { return o.id === parsed.age; }) ? parsed.age : defaults.age
       };
     } catch (e) {
       return defaults;
@@ -60,6 +80,7 @@
   var modelsBody = document.getElementById("models-body");
   var tooltip = document.getElementById("tooltip");
   var ths = Array.prototype.slice.call(document.querySelectorAll("th[data-sort]"));
+  var ageButtons = Array.prototype.slice.call(document.querySelectorAll(".age-filter-buttons button[data-age]"));
 
   // ---- helpers -------------------------------------------------------------
 
@@ -249,6 +270,22 @@
            String(model.description || "").toLowerCase().indexOf(q) !== -1;
   }
 
+  function matchesAge(model) {
+    var opt = ageOption(state.age);
+    if (!opt.seconds) return true;
+    var created = createdNum(model);
+    if (created === null) return false;
+    return created >= Date.now() / 1000 - opt.seconds;
+  }
+
+  function updateAgeFilterButtons() {
+    ageButtons.forEach(function (btn) {
+      var active = btn.getAttribute("data-age") === state.age;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
   function priceLineHtml(raw) {
     if (raw === null || raw === undefined) return '<span class="muted">—</span>';
     var s = String(raw).trim();
@@ -422,11 +459,15 @@
     hideTooltip();
     updateHeaders();
 
+    updateAgeFilterButtons();
+
     var q = state.search.trim().toLowerCase();
-    var filtered = MODELS.filter(function (m) { return matchesSearch(m, q); });
+    var filtered = MODELS.filter(function (m) { return matchesSearch(m, q) && matchesAge(m); });
     var sorted = filtered.slice().sort(compareModels);
 
     var countText = sorted.length + " of " + MODELS.length + " models";
+    var age = ageOption(state.age);
+    if (age.seconds) countText += " · released in last " + age.label.toLowerCase();
     if (FETCHED_AT) countText += " · fetched " + formatTime(FETCHED_AT);
     if (VIA) countText += " · " + VIA;
     statusLine.textContent = countText;
@@ -434,8 +475,11 @@
     if (sorted.length === 0) {
       tableWrapper.hidden = true;
       setStatusArea("empty");
-      emptyText.textContent = q ? "No models match \u201C" + state.search.trim() + "\u201D" : "No models to display";
-      clearBtn.hidden = !q;
+      var reasons = [];
+      if (q) reasons.push("match \u201C" + state.search.trim() + "\u201D");
+      if (age.seconds) reasons.push("released within the last " + age.label.toLowerCase());
+      emptyText.textContent = reasons.length ? "No models " + reasons.join(" and ") : "No models to display";
+      clearBtn.hidden = !q && !age.seconds;
       return;
     }
 
@@ -592,9 +636,18 @@
   clearBtn.addEventListener("click", function () {
     searchInput.value = "";
     state.search = "";
+    state.age = "any";
     saveState();
     render();
     searchInput.focus();
+  });
+
+  ageButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.age = btn.getAttribute("data-age");
+      saveState();
+      render();
+    });
   });
 
   retryBtn.addEventListener("click", function () { init(); });
@@ -642,6 +695,7 @@
     MODELS = [];
 
     searchInput.value = state.search;
+    updateAgeFilterButtons();
 
     fetchModels().then(function (result) {
       MODELS = result.models;
