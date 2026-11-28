@@ -7,6 +7,10 @@ be opened from http://127.0.0.1:<port> without tripping over the gateway's
 missing CORS headers. No dependencies beyond the Python 3 stdlib.
 
 Usage: python3 serve.py [port]   (default 8765, binds 127.0.0.1 only)
+
+Environment variables:
+  HOST  Host/interface to bind to (default: 127.0.0.1)
+  PORT  Port to serve on (default: 8765)
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ import argparse
 import errno
 import gzip
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -158,12 +163,26 @@ def main():
                         help="Port to serve on (default: 8765)")
     parser.add_argument("--port", "-p", dest="port_flag", type=int,
                         help="Port to serve on (overrides the positional argument)")
+    parser.add_argument("--host", "-H", dest="host_flag", default=None,
+                        help="Host/interface to bind to (default: 127.0.0.1, or $HOST)")
     args = parser.parse_args()
-    port = args.port_flag if args.port_flag is not None else (
-        args.port if args.port is not None else DEFAULT_PORT)
+    if args.port_flag is not None:
+        port = args.port_flag
+    elif args.port is not None:
+        port = args.port
+    elif os.environ.get("PORT"):
+        try:
+            port = int(os.environ["PORT"])
+        except ValueError:
+            print(f"Error: invalid PORT {os.environ['PORT']!r} (expected an integer).", file=sys.stderr)
+            sys.exit(2)
+    else:
+        port = DEFAULT_PORT
+    host = args.host_flag if args.host_flag is not None else (
+        os.environ.get("HOST", "127.0.0.1"))
 
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = ThreadingHTTPServer((host, port), Handler)
     except OSError as e:
         if e.errno == errno.EADDRINUSE:
             print(f"Error: port {port} is already in use.", file=sys.stderr)
@@ -171,7 +190,7 @@ def main():
             sys.exit(1)
         raise
 
-    print(f"Kilo AI Models table — http://127.0.0.1:{port}")
+    print(f"Kilo AI Models table — http://{host}:{port}")
     print(f"Serving static files from {ROOT}")
     print(f"Proxying /api/v1/models -> {UPSTREAM_URL}")
     try:

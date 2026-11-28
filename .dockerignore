@@ -1,0 +1,13 @@
+.git
+.gitignore
+tmp/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
+Dockerfile
+.dockerignore
+docker-compose.yaml
+README.md
+AGENTS.md
