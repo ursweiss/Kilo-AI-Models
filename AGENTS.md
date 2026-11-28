@@ -75,6 +75,6 @@ the gateway does not send CORS headers (today it does not).
   active window; selection persists across reload; clear button resets
   search + age together.
 - Copy icon → clipboard contains the `id`; execCommand fallback works.
-- Tooltips stay within viewport; pricing "+N" tooltip lists extra keys.
+- Tooltips stay within viewport; pricing "+N" tooltip lists extra keys as labeled rows (human-readable label, right-aligned value), sorted alphabetically; a zero `discount` is hidden, and no button is shown when nothing remains.
 - `serve.py`: 404 for missing statics, 405 for POST-to-proxy, upstream outage
   → understandable JSON error, port-in-use message.

@@ -592,6 +592,35 @@ button.chip:focus-visible {
 
 .tooltip[hidden] { display: none; }
 
+.tooltip-pricing {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+  white-space: normal;
+}
+
+.tooltip-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.tooltip-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.tooltip-value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* ---- footer ---- */
 
 .app-footer {

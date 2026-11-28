@@ -176,21 +176,58 @@
       if (raw === null || raw === undefined) return;
       var s = String(raw).trim();
       if (s === "" || s.toLowerCase() === "null") return;
+      // A zero discount carries no information — hide it.
+      if (key === "discount" && numOrNull(s) === 0) return;
       extra.push({ key: key, raw: s });
+    });
+    extra.sort(function (a, b) {
+      return extraLabel(a.key).localeCompare(extraLabel(b.key), "en", { sensitivity: "base" });
     });
     return extra;
   }
 
-  function extraTooltipText(extra) {
+  var EXTRA_LABELS = {
+    request: "Request",
+    image: "Image",
+    web_search: "Web search",
+    internal_reasoning: "Internal reasoning",
+    input_cache_read: "Input cache read",
+    input_cache_write: "Input cache write",
+    discount: "Discount"
+  };
+
+  function extraLabel(key) {
+    if (EXTRA_LABELS[key]) return EXTRA_LABELS[key];
+    return String(key).replace(/[_-]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+
+  function extraValueText(item) {
+    if (item.key === "discount") {
+      var d = numOrNull(item.raw);
+      return d === null ? item.raw : d + "%";
+    }
+    var n = numOrNull(item.raw);
+    if (n === null) return item.raw;
+    return formatPerM(n * 1e6);
+  }
+
+  function extraTooltipRows(extra) {
     return extra.map(function (item) {
-      if (item.key === "discount") {
-        var d = numOrNull(item.raw);
-        return item.key + ": " + (d === null ? item.raw : d + "%");
-      }
-      var n = numOrNull(item.raw);
-      if (n === null) return item.key + ": " + item.raw;
-      return item.key + ": " + formatPerM(n * 1e6);
-    }).join("\n");
+      return { label: extraLabel(item.key), value: extraValueText(item) };
+    });
+  }
+
+  function pricingTooltipHtml(rows) {
+    if (!Array.isArray(rows)) return "";
+    var html = '<div class="tooltip-pricing">';
+    rows.forEach(function (row) {
+      if (!row || typeof row !== "object") return;
+      var label = String(row.label || "");
+      var value = String(row.value || "");
+      if (!label && !value) return;
+      html += '<div class="tooltip-row"><span class="tooltip-label">' + escapeHtml(label) + '</span><span class="tooltip-value">' + escapeHtml(value) + '</span></div>';
+    });
+    return html + '</div>';
   }
 
   // ---- data layer ----------------------------------------------------------
@@ -315,8 +352,9 @@
 
     var extraBtn = "";
     if (extra.length) {
-      var extraText = extraTooltipText(extra);
-      extraBtn = '<button type="button" class="chip chip-extra" data-tooltip="' + attr(extraText) + '" aria-label="' + attr(extraText) + '">+' + extra.length + '</button>';
+      var extraRows = extraTooltipRows(extra);
+      var extraAria = "Additional pricing: " + extraRows.map(function (row) { return row.label + ": " + row.value; }).join(", ");
+      extraBtn = '<button type="button" class="chip chip-extra" data-tooltip-pricing="' + attr(JSON.stringify(extraRows)) + '" aria-label="' + attr(extraAria) + '">+' + extra.length + '</button>';
     }
 
     var pricingHtml =
@@ -494,15 +532,24 @@
 
   function closestTooltip(node) {
     if (!node || node.nodeType !== 1) return null;
-    return typeof node.closest === "function" ? node.closest("[data-tooltip]") : null;
+    return typeof node.closest === "function" ? node.closest("[data-tooltip],[data-tooltip-pricing]") : null;
   }
 
   function showTooltip(target) {
+    var pricingJson = target.getAttribute("data-tooltip-pricing");
     var text = target.getAttribute("data-tooltip");
-    if (!text) return;
+    if (!pricingJson && !text) return;
     if (tooltipTarget === target) return;
     tooltipTarget = target;
-    tooltip.textContent = text;
+    if (pricingJson) {
+      try {
+        tooltip.innerHTML = pricingTooltipHtml(JSON.parse(pricingJson));
+      } catch (e) {
+        tooltip.textContent = pricingJson;
+      }
+    } else {
+      tooltip.textContent = text;
+    }
     tooltip.hidden = false;
     positionTooltip(target);
   }
