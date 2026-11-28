@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kilo AI Models</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='1.5' y='1.5' width='29' height='29' rx='6' fill='none' stroke='%2358a6ff' stroke-width='1.5'/%3E%3Ctext x='16' y='21.5' font-family='system-ui,sans-serif' font-size='16' font-weight='700' fill='%2358a6ff' text-anchor='middle'%3EK%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="app-header">
+    <div class="app-header-text">
+      <h1>Kilo AI Models</h1>
+      <p class="subtitle">Every LLM model on the Kilo AI gateway</p>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+        <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <input id="search" type="search" placeholder="Search name, id, or description…"
+             autocomplete="off" spellcheck="false" aria-label="Search models">
+    </div>
+    <p class="status-line" id="status-line" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="status-area" id="status-area">
+    <div id="loading-state" class="state-box loading">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Loading models…</span>
+    </div>
+
+    <div id="error-state" class="state-box error-box" hidden>
+      <h2>Couldn&rsquo;t load models</h2>
+      <p class="error-cause" id="error-cause"></p>
+      <ol class="error-instructions" id="error-instructions"></ol>
+      <p class="error-hint" id="error-hint" hidden></p>
+      <button id="retry-btn" type="button" class="btn btn-primary">Retry</button>
+    </div>
+
+    <div id="empty-state" class="state-box empty-box" hidden>
+      <p class="empty-text" id="empty-text"></p>
+      <button id="clear-btn" type="button" class="btn">Clear search</button>
+    </div>
+  </div>
+
+  <main class="table-wrapper" id="table-wrapper" hidden>
+    <table class="models-table" id="models-table">
+      <thead>
+        <tr>
+          <th scope="col" data-sort="name" aria-sort="ascending"><button type="button" class="th-btn" data-sort="name">Name <span class="sort-indicator" aria-hidden="true"></span></button></th>
+          <th scope="col" data-sort="pricing" aria-sort="none"><button type="button" class="th-btn" data-sort="pricing">Pricing $/M <span class="sort-indicator" aria-hidden="true"></span></button></th>
+          <th scope="col" data-sort="context" aria-sort="none"><button type="button" class="th-btn" data-sort="context">Context <span class="sort-indicator" aria-hidden="true"></span></button></th>
+          <th scope="col" data-sort="input" aria-sort="none"><button type="button" class="th-btn" data-sort="input">Input <span class="sort-indicator" aria-hidden="true"></span></button></th>
+          <th scope="col" data-sort="output" aria-sort="none"><button type="button" class="th-btn" data-sort="output">Output <span class="sort-indicator" aria-hidden="true"></span></button></th>
+          <th scope="col" data-sort="created" aria-sort="none"><button type="button" class="th-btn" data-sort="created">Created <span class="sort-indicator" aria-hidden="true"></span></button></th>
+          <th scope="col" data-sort="expires" aria-sort="none"><button type="button" class="th-btn" data-sort="expires">Expires <span class="sort-indicator" aria-hidden="true"></span></button></th>
+        </tr>
+      </thead>
+      <tbody id="models-body"></tbody>
+    </table>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <footer class="app-footer">
+    <span>Data: <a href="https://ai-gateway.kilo.ai/api/v1/models" target="_blank" rel="noopener">ai-gateway.kilo.ai/api/v1/models</a></span>
+  </footer>
+</div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

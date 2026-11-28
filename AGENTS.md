@@ -1,0 +1,70 @@
+# Kilo AI Models — Local Model Table
+
+A single-page, zero-dependency web app that lists every LLM model from the
+Kilo AI gateway (`https://ai-gateway.kilo.ai/api/v1/models`, no auth) in a
+sortable, searchable, dark-theme table. Vanilla HTML/CSS/JS — no build step,
+no frameworks, no packages.
+
+## How to run
+
+```sh
+python3 serve.py          # serves on http://127.0.0.1:8765
+python3 serve.py 9000     # custom port
+```
+
+Open http://127.0.0.1:8765 in a browser. `serve.py` serves the static files
+and reverse-proxies `GET /api/v1/models` to the gateway (same-origin, bypassing
+the gateway's lack of CORS). The app can also be opened directly from
+`file://`: it will attempt a direct fetch and show a friendly error state if
+the gateway does not send CORS headers (today it does not).
+
+## Constraints
+
+- Zero dependencies / build / frameworks; vanilla HTML/CSS/JS.
+- Classic scripts only — no ES modules, no bundlers. This keeps the `file://`
+  path alive. Do not add a bundler or module imports.
+- Dark theme only — do not add a light theme or theme toggle.
+- All API strings pass through `escapeHtml()` before insertion.
+- Defensive field access everywhere (model-specific keys appear/disappear).
+- Persist state under the single localStorage key `kilo-models-table:v1`
+  (`{sortField, sortDir, search}`), try/catch-guarded.
+
+## API edge-case notes
+
+- Response shape: `{"data":[ … ]}`; the normalizer also tolerates a bare array
+  and the legacy `[{"data":[ … ]}]` wrapper.
+- `pricing` values are **strings**; `"-1"` = dynamic (ranked last);
+  `"0"` = "$0.00/M"; extra keys (`request`, `image`, `web_search`,
+  `internal_reasoning`, `input_cache_read`, `input_cache_write`, `discount`)
+  are shown in a tooltip.
+- `created` is unix **seconds**; `0` = unknown (sorts last).
+- `expiration_date` is `null` or `"YYYY-MM-DD"`; `retires_on` is a strict
+  subset — ignore it. A real date shows a red "Deprecated" badge.
+- `isFree` boolean; `context_length` may be missing.
+
+## File map
+
+| File | Purpose |
+|---|---|
+| `serve.py` | Stdlib HTTP server: static files + `/api/v1/models` reverse proxy |
+| `index.html` | Markup: header, search, table skeleton, status areas |
+| `styles.css` | Dark theme (CSS custom properties) |
+| `app.js` | All app logic (classic script, `defer`) |
+
+## Manual validation checklist
+
+- `curl http://127.0.0.1:8765/api/v1/models | jq '.data|length'` matches the
+  direct endpoint count; rendered row count equal.
+- App at `http://127.0.0.1:8765`: console clean; status shows "via local proxy".
+- `file://` mode: friendly error state with instructions; Retry present.
+- Spot checks: `kilo-auto/efficient` (dynamic pricing, "unknown" created,
+  red `$`); a `:free` model (green `$`, "$0.00/M"); a model with
+  `expiration_date` (Deprecated badge + date).
+- Sorting per column asc/desc; unknowns last both directions; reload restores
+  field+direction.
+- Search: one match each in `name`/`id`/`description`; count updates; reload
+  restores; Escape clears.
+- Copy icon → clipboard contains the `id`; execCommand fallback works.
+- Tooltips stay within viewport; pricing "+N" tooltip lists extra keys.
+- `serve.py`: 404 for missing statics, 405 for POST-to-proxy, upstream outage
+  → understandable JSON error, port-in-use message.

@@ -1,0 +1,657 @@
+/* Kilo AI Models — table logic (classic script, no dependencies). */
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "kilo-models-table:v1";
+  var DIRECT_URL = "https://ai-gateway.kilo.ai/api/v1/models";
+  var PROXY_URL = "./api/v1/models";
+  var KNOWN_FIELDS = ["name", "pricing", "context", "input", "output", "created", "expires"];
+  var EXTRA_KEYS = ["request", "image", "web_search", "internal_reasoning", "input_cache_read", "input_cache_write", "discount"];
+
+  var COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+  var INFO_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1.05" fill="currentColor"/></svg>';
+
+  // ---- state --------------------------------------------------------------
+
+  function loadState() {
+    var defaults = { sortField: "name", sortDir: "asc", search: "" };
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaults;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaults;
+      return {
+        sortField: KNOWN_FIELDS.indexOf(parsed.sortField) !== -1 ? parsed.sortField : defaults.sortField,
+        sortDir: parsed.sortDir === "asc" || parsed.sortDir === "desc" ? parsed.sortDir : defaults.sortDir,
+        search: typeof parsed.search === "string" ? parsed.search : ""
+      };
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  var state = loadState();
+  var MODELS = [];
+  var FETCHED_AT = null;
+  var VIA = null;
+  var SEARCH_TIMER = null;
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* storage unavailable — ignore */ }
+  }
+
+  // ---- elements -----------------------------------------------------------
+
+  var searchInput = document.getElementById("search");
+  var statusLine = document.getElementById("status-line");
+  var statusArea = document.getElementById("status-area");
+  var loadingState = document.getElementById("loading-state");
+  var errorState = document.getElementById("error-state");
+  var emptyState = document.getElementById("empty-state");
+  var errorCause = document.getElementById("error-cause");
+  var errorInstructions = document.getElementById("error-instructions");
+  var errorHint = document.getElementById("error-hint");
+  var emptyText = document.getElementById("empty-text");
+  var clearBtn = document.getElementById("clear-btn");
+  var retryBtn = document.getElementById("retry-btn");
+  var tableWrapper = document.getElementById("table-wrapper");
+  var modelsBody = document.getElementById("models-body");
+  var tooltip = document.getElementById("tooltip");
+  var ths = Array.prototype.slice.call(document.querySelectorAll("th[data-sort]"));
+
+  // ---- helpers -------------------------------------------------------------
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // Attribute-safe variant: escapes HTML and turns newlines into refs.
+  function attr(text) {
+    return escapeHtml(text).replace(/\n/g, "&#10;");
+  }
+
+  function numOrNull(value) {
+    if (value === null || value === undefined) return null;
+    var s = String(value).trim();
+    if (s === "") return null;
+    var n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // Pricing values are strings; "-1" marks a dynamic price.
+  function priceNum(raw) {
+    if (raw === null || raw === undefined) return null;
+    var s = String(raw).trim();
+    if (s === "" || s.toLowerCase() === "null" || s === "-1") return null;
+    var n = Number(s);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return n;
+  }
+
+  function createdNum(model) {
+    var n = numOrNull(model.created);
+    return n === null || n <= 0 ? null : n;
+  }
+
+  function expiresStr(model) {
+    var v = model.expiration_date;
+    if (v === null || v === undefined) return null;
+    var s = String(v).trim();
+    if (s === "" || s.toLowerCase() === "null") return null;
+    return s;
+  }
+
+  function modList(model, key) {
+    var arch = model.architecture;
+    var arr = arch && typeof arch === "object" && Array.isArray(arch[key]) ? arch[key] : null;
+    if (!arr) return null;
+    var cleaned = [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = String(arr[i]).trim();
+      if (v && cleaned.indexOf(v) === -1) cleaned.push(v);
+    }
+    if (cleaned.length === 0) return null;
+    cleaned.sort(function (a, b) { return a.localeCompare(b, "en"); });
+    return cleaned;
+  }
+
+  function modalityKey(model, key) {
+    var list = modList(model, key);
+    return list ? list.join(",") : null;
+  }
+
+  function formatPerM(value) {
+    if (value === 0) return "$0.00/M";
+    if (value >= 1) return "$" + value.toFixed(2) + "/M";
+    var s = value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+    return "$" + s + "/M";
+  }
+
+  function formatContext(n) {
+    return new Intl.NumberFormat("en-US").format(n);
+  }
+
+  function formatDate(seconds) {
+    var d = new Date(seconds * 1000);
+    if (isNaN(d.getTime())) return null;
+    return d.toISOString().slice(0, 10);
+  }
+
+  function formatTime(ts) {
+    var d = new Date(ts);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function extraPricing(model) {
+    var pricing = model.pricing;
+    if (!pricing || typeof pricing !== "object") return [];
+    var extra = [];
+    EXTRA_KEYS.forEach(function (key) {
+      var raw = pricing[key];
+      if (raw === null || raw === undefined) return;
+      var s = String(raw).trim();
+      if (s === "" || s.toLowerCase() === "null") return;
+      extra.push({ key: key, raw: s });
+    });
+    return extra;
+  }
+
+  function extraTooltipText(extra) {
+    return extra.map(function (item) {
+      if (item.key === "discount") {
+        var d = numOrNull(item.raw);
+        return item.key + ": " + (d === null ? item.raw : d + "%");
+      }
+      var n = numOrNull(item.raw);
+      if (n === null) return item.key + ": " + item.raw;
+      return item.key + ": " + formatPerM(n * 1e6);
+    }).join("\n");
+  }
+
+  // ---- data layer ----------------------------------------------------------
+
+  function normalize(json) {
+    var list;
+    if (Array.isArray(json)) {
+      // Legacy wrapper: [{ "data": [ … ] }] — or a bare array of models.
+      if (json.length === 1 && json[0] && typeof json[0] === "object" && !Array.isArray(json[0]) && Array.isArray(json[0].data)) {
+        list = json[0].data;
+      } else {
+        list = json;
+      }
+    } else if (json && typeof json === "object" && Array.isArray(json.data)) {
+      list = json.data;
+    } else {
+      throw new Error('Unexpected response shape — expected {"data":[…]}');
+    }
+    return list.filter(function (m) {
+      return m && typeof m === "object" && !Array.isArray(m) && m.id;
+    });
+  }
+
+  function summarizeBody(body) {
+    try {
+      var parsed = JSON.parse(body);
+      if (parsed && parsed.error) return parsed.error + (parsed.detail ? ": " + parsed.detail : "");
+    } catch (e) { /* not JSON */ }
+    var s = String(body).trim();
+    return s.length > 160 ? s.slice(0, 160) + "…" : s;
+  }
+
+  function fetchModels() {
+    var isFile = location.protocol === "file:";
+    var attempts = [{ url: PROXY_URL, via: "via local proxy" }];
+    if (isFile) attempts.push({ url: DIRECT_URL, via: "direct" });
+    var errors = [];
+
+    function attempt(i) {
+      if (i >= attempts.length) {
+        var primary = isFile ? errors[errors.length - 1] : errors[0];
+        var cause = primary && primary.msg ? primary.msg : "Network request failed";
+        if (isFile) {
+          cause = "Direct fetch blocked — the gateway does not send CORS headers for browser requests (" + cause + ")";
+        }
+        return Promise.reject(new Error(cause));
+      }
+      var current = attempts[i];
+      return fetch(current.url, { cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (res) {
+          if (!res.ok) {
+            return res.text().then(function (body) {
+              var err = new Error("HTTP " + res.status + (body ? " — " + summarizeBody(body) : ""));
+              err.via = current.via;
+              throw err;
+            });
+          }
+          return res.json().then(function (json) {
+            return { models: normalize(json), via: current.via };
+          });
+        })
+        .catch(function (err) {
+          errors.push({ via: current.via, msg: err && err.message ? err.message : String(err) });
+          return attempt(i + 1);
+        });
+    }
+
+    return attempt(0);
+  }
+
+  // ---- rendering -----------------------------------------------------------
+
+  function matchesSearch(model, q) {
+    if (!q) return true;
+    return String(model.name || "").toLowerCase().indexOf(q) !== -1 ||
+           String(model.id || "").toLowerCase().indexOf(q) !== -1 ||
+           String(model.description || "").toLowerCase().indexOf(q) !== -1;
+  }
+
+  function priceLineHtml(raw) {
+    if (raw === null || raw === undefined) return '<span class="muted">—</span>';
+    var s = String(raw).trim();
+    if (s === "") return '<span class="muted">—</span>';
+    if (s === "-1") return '<span class="chip chip-dynamic">dynamic</span>';
+    var n = Number(s);
+    if (!Number.isFinite(n)) return escapeHtml(s);
+    return escapeHtml(formatPerM(n * 1e6));
+  }
+
+  function badgesHtml(list) {
+    if (!list) return '<span class="muted">—</span>';
+    return list.map(function (m) { return '<span class="badge">' + escapeHtml(m) + '</span>'; }).join("");
+  }
+
+  function renderRow(model) {
+    var id = String(model.id || "");
+    var name = String(model.name || "").trim() || id;
+    var isFree = model.isFree === true;
+    var pricing = model.pricing && typeof model.pricing === "object" ? model.pricing : {};
+    var extra = extraPricing(model);
+
+    var description = String(model.description || "").trim();
+    var infoBtn = description
+      ? '<button type="button" class="icon-btn info-btn" data-tooltip="' + attr(description) + '" aria-label="' + attr(description) + '">' + INFO_ICON + '</button>'
+      : "";
+
+    var extraBtn = "";
+    if (extra.length) {
+      var extraText = extraTooltipText(extra);
+      extraBtn = '<button type="button" class="chip chip-extra" data-tooltip="' + attr(extraText) + '" aria-label="' + attr(extraText) + '">+' + extra.length + '</button>';
+    }
+
+    var pricingHtml =
+      '<div class="pricing-wrap">' +
+        '<div class="pricing-lines">' +
+          '<div class="price-line"><span class="price-tag">IN</span><span>' + priceLineHtml(pricing.prompt) + '</span></div>' +
+          '<div class="price-line"><span class="price-tag">OUT</span><span>' + priceLineHtml(pricing.completion) + '</span></div>' +
+        '</div>' +
+        extraBtn +
+      '</div>';
+
+    var ctx = numOrNull(model.context_length);
+    var ctxHtml = ctx === null ? '<span class="muted">—</span>' : escapeHtml(formatContext(ctx));
+
+    var inputModalities = modList(model, "input_modalities");
+    var outputModalities = modList(model, "output_modalities");
+
+    var created = createdNum(model);
+    var createdHtml = created === null
+      ? '<span class="muted">unknown</span>'
+      : escapeHtml(formatDate(created) || "unknown");
+
+    var exp = expiresStr(model);
+    var expiresHtml;
+    if (exp === null) {
+      expiresHtml = '<span class="muted">—</span>';
+    } else {
+      expiresHtml = escapeHtml(exp) + ' <span class="badge badge-danger" title="Model is deprecated — expires ' + escapeHtml(exp) + '">Deprecated</span>';
+    }
+
+    var idLine = name !== id ? '<span class="model-id">' + escapeHtml(id) + '</span>' : "";
+
+    return '<tr>' +
+      '<td class="cell-name"><div class="name-line">' +
+        '<span class="free-dot ' + (isFree ? "free" : "paid") + '" title="' + (isFree ? "Free model" : "Paid model") + '">$</span>' +
+        '<span class="model-name">' + escapeHtml(name) + '</span>' +
+        '<span class="name-actions">' +
+          '<button type="button" class="icon-btn copy-btn" data-copy="' + escapeHtml(id) + '" title="Copy model id" aria-label="Copy model id: ' + escapeHtml(id) + '">' + COPY_ICON + '</button>' +
+          infoBtn +
+        '</span>' +
+      '</div>' + idLine + '</td>' +
+      '<td class="cell-pricing">' + pricingHtml + '</td>' +
+      '<td class="cell-context">' + ctxHtml + '</td>' +
+      '<td class="cell-modalities">' + badgesHtml(inputModalities) + '</td>' +
+      '<td class="cell-modalities">' + badgesHtml(outputModalities) + '</td>' +
+      '<td class="cell-created">' + createdHtml + '</td>' +
+      '<td class="cell-expires">' + expiresHtml + '</td>' +
+    '</tr>';
+  }
+
+  function byId(a, b) {
+    return String(a.id || "").localeCompare(String(b.id || ""));
+  }
+
+  function isUnknown(model, field) {
+    switch (field) {
+      case "name": return !String(model.name || model.id || "").trim();
+      case "pricing": return priceNum(model.pricing && model.pricing.prompt) === null;
+      case "context": return numOrNull(model.context_length) === null;
+      case "input": return modList(model, "input_modalities") === null;
+      case "output": return modList(model, "output_modalities") === null;
+      case "created": return createdNum(model) === null;
+      case "expires": return expiresStr(model) === null;
+      default: return false;
+    }
+  }
+
+  function compareModels(a, b) {
+    var field = state.sortField;
+    var dir = state.sortDir === "asc" ? 1 : -1;
+
+    if (field === "pricing") {
+      var ap = priceNum(a.pricing && a.pricing.prompt);
+      var bp = priceNum(b.pricing && b.pricing.prompt);
+      if (ap === null && bp === null) return byId(a, b);
+      if (ap === null) return 1;
+      if (bp === null) return -1;
+      if (ap !== bp) return (ap - bp) * dir;
+      var ac = priceNum(a.pricing && a.pricing.completion);
+      var bc = priceNum(b.pricing && b.pricing.completion);
+      if (ac === null && bc === null) return byId(a, b);
+      if (ac === null) return 1;
+      if (bc === null) return -1;
+      if (ac !== bc) return (ac - bc) * dir;
+      return byId(a, b);
+    }
+
+    var au = isUnknown(a, field);
+    var bu = isUnknown(b, field);
+    if (au && bu) return byId(a, b);
+    if (au) return 1;
+    if (bu) return -1;
+
+    var c;
+    switch (field) {
+      case "name":
+        c = String(a.name || a.id || "").toLowerCase().localeCompare(String(b.name || b.id || "").toLowerCase(), "en", { sensitivity: "base" });
+        break;
+      case "context":
+        c = Number(a.context_length) - Number(b.context_length);
+        break;
+      case "input":
+        c = String(modalityKey(a, "input_modalities")).localeCompare(String(modalityKey(b, "input_modalities")), "en", { sensitivity: "base" });
+        break;
+      case "output":
+        c = String(modalityKey(a, "output_modalities")).localeCompare(String(modalityKey(b, "output_modalities")), "en", { sensitivity: "base" });
+        break;
+      case "created":
+        c = createdNum(a) - createdNum(b);
+        break;
+      case "expires":
+        c = expiresStr(a).localeCompare(expiresStr(b));
+        break;
+      default:
+        c = 0;
+    }
+    if (c === 0) c = byId(a, b);
+    return c * dir;
+  }
+
+  function updateHeaders() {
+    ths.forEach(function (th) {
+      var field = th.getAttribute("data-sort");
+      if (field === state.sortField) {
+        th.setAttribute("aria-sort", state.sortDir === "asc" ? "ascending" : "descending");
+      } else {
+        th.setAttribute("aria-sort", "none");
+      }
+    });
+  }
+
+  function setStatusArea(which) {
+    loadingState.hidden = which !== "loading";
+    errorState.hidden = which !== "error";
+    emptyState.hidden = which !== "empty";
+    statusArea.hidden = which === "none";
+  }
+
+  function render() {
+    hideTooltip();
+    updateHeaders();
+
+    var q = state.search.trim().toLowerCase();
+    var filtered = MODELS.filter(function (m) { return matchesSearch(m, q); });
+    var sorted = filtered.slice().sort(compareModels);
+
+    var countText = sorted.length + " of " + MODELS.length + " models";
+    if (FETCHED_AT) countText += " · fetched " + formatTime(FETCHED_AT);
+    if (VIA) countText += " · " + VIA;
+    statusLine.textContent = countText;
+
+    if (sorted.length === 0) {
+      tableWrapper.hidden = true;
+      setStatusArea("empty");
+      emptyText.textContent = q ? "No models match \u201C" + state.search.trim() + "\u201D" : "No models to display";
+      clearBtn.hidden = !q;
+      return;
+    }
+
+    tableWrapper.hidden = false;
+    setStatusArea("none");
+    modelsBody.innerHTML = sorted.map(renderRow).join("");
+  }
+
+  // ---- tooltip --------------------------------------------------------------
+
+  var tooltipTarget = null;
+
+  function closestTooltip(node) {
+    if (!node || node.nodeType !== 1) return null;
+    return typeof node.closest === "function" ? node.closest("[data-tooltip]") : null;
+  }
+
+  function showTooltip(target) {
+    var text = target.getAttribute("data-tooltip");
+    if (!text) return;
+    if (tooltipTarget === target) return;
+    tooltipTarget = target;
+    tooltip.textContent = text;
+    tooltip.hidden = false;
+    positionTooltip(target);
+  }
+
+  function hideTooltip() {
+    tooltipTarget = null;
+    tooltip.hidden = true;
+  }
+
+  function positionTooltip(target) {
+    var rect = target.getBoundingClientRect();
+    tooltip.style.visibility = "hidden";
+    tooltip.style.left = "0px";
+    tooltip.style.top = "0px";
+    var tw = tooltip.offsetWidth;
+    var th = tooltip.offsetHeight;
+    var left = rect.left + rect.width / 2 - tw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+    var top = rect.top - th - 10;
+    if (top < 8) top = rect.bottom + 10;
+    if (top + th > window.innerHeight - 8) top = Math.max(8, window.innerHeight - th - 8);
+    tooltip.style.left = left + "px";
+    tooltip.style.top = top + "px";
+    tooltip.style.visibility = "visible";
+  }
+
+  document.addEventListener("mouseover", function (e) {
+    var target = closestTooltip(e.target);
+    if (target) showTooltip(target);
+  });
+  document.addEventListener("mouseout", function (e) {
+    var target = closestTooltip(e.target);
+    if (target && (!e.relatedTarget || !target.contains(e.relatedTarget))) hideTooltip();
+  });
+  document.addEventListener("focusin", function (e) {
+    var target = closestTooltip(e.target);
+    if (target) showTooltip(target);
+  });
+  document.addEventListener("focusout", function () { hideTooltip(); });
+  window.addEventListener("scroll", hideTooltip, true);
+  window.addEventListener("resize", hideTooltip);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") hideTooltip();
+  });
+
+  // ---- clipboard ------------------------------------------------------------
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) { /* ignored */ }
+    var ok = false;
+    try { ok = document.execCommand("copy") === true; } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(text, btn) {
+    function feedback(ok) {
+      if (!btn.isConnected) return;
+      btn.classList.add(ok ? "copied" : "copy-failed");
+      setTimeout(function () {
+        if (!btn.isConnected) return;
+        btn.classList.remove("copied");
+        btn.classList.remove("copy-failed");
+      }, 1500);
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(function () {
+        feedback(true);
+      }, function () {
+        feedback(fallbackCopy(text));
+      });
+    } else {
+      feedback(fallbackCopy(text));
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!target || typeof target.closest !== "function") return;
+    var copyBtn = target.closest("[data-copy]");
+    if (copyBtn) {
+      copyText(copyBtn.getAttribute("data-copy"), copyBtn);
+      return;
+    }
+  });
+
+  // ---- interactions ---------------------------------------------------------
+
+  function toggleSort(field) {
+    if (state.sortField === field) {
+      state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+    } else {
+      state.sortField = field;
+      state.sortDir = "asc";
+    }
+    saveState();
+    render();
+  }
+
+  ths.forEach(function (th) {
+    var btn = th.querySelector(".th-btn");
+    if (btn) btn.addEventListener("click", function () {
+      toggleSort(btn.getAttribute("data-sort"));
+    });
+  });
+
+  searchInput.addEventListener("input", function () {
+    state.search = searchInput.value;
+    saveState();
+    clearTimeout(SEARCH_TIMER);
+    SEARCH_TIMER = setTimeout(function () { render(); }, 150);
+  });
+
+  searchInput.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      searchInput.value = "";
+      state.search = "";
+      saveState();
+      render();
+    }
+  });
+
+  clearBtn.addEventListener("click", function () {
+    searchInput.value = "";
+    state.search = "";
+    saveState();
+    render();
+    searchInput.focus();
+  });
+
+  retryBtn.addEventListener("click", function () { init(); });
+
+  // ---- states --------------------------------------------------------------
+
+  function showError(err) {
+    hideTooltip();
+    tableWrapper.hidden = true;
+    setStatusArea("error");
+    statusLine.textContent = "";
+
+    var isFile = location.protocol === "file:";
+    errorCause.textContent = err && err.message ? err.message : String(err);
+
+    var items = isFile
+      ? [
+          "Open a terminal in the project folder",
+          "Run <code>python3 serve.py</code>",
+          'Open <a href="http://127.0.0.1:8765">http://127.0.0.1:8765</a>'
+        ]
+      : [
+          "The local proxy did not respond — the app expects <code>./api/v1/models</code>",
+          "Open a terminal in the project folder and run <code>python3 serve.py</code>",
+          'Open <a href="http://127.0.0.1:8765">http://127.0.0.1:8765</a>'
+        ];
+    errorInstructions.innerHTML = items.map(function (text) {
+      return "<li>" + text + "</li>";
+    }).join("");
+
+    if (errorHint) {
+      errorHint.hidden = !isFile;
+      errorHint.textContent = isFile
+        ? "Opening this page directly via file:// cannot reach the gateway — it sends no CORS headers today. The proxy is the intended way to run the app."
+        : "";
+    }
+  }
+
+  function init() {
+    tableWrapper.hidden = true;
+    setStatusArea("loading");
+    statusLine.textContent = "";
+    VIA = null;
+    FETCHED_AT = null;
+    MODELS = [];
+
+    searchInput.value = state.search;
+
+    fetchModels().then(function (result) {
+      MODELS = result.models;
+      FETCHED_AT = Date.now();
+      VIA = result.via;
+      render();
+    }).catch(function (err) {
+      showError(err);
+    });
+  }
+
+  init();
+})();
