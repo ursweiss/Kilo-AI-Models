@@ -79,7 +79,7 @@ ones, compute min and max. Mark every cell whose value equals the min
 equal to the max ("best") green; **ties mark every sharing cell**. All-equal
 defined values (min === max): every defined cell is marked green only — a
 cell cannot be both colors, and "best" is the contract's primary marking
-(confirm at review). All-undefined rows: nothing marked. Undefined values
+(maintainer-confirmed at plan review, 2026-12-31). All-undefined rows: nothing marked. Undefined values
 (missing key, "—"/"unknown", dynamic `-1` via `priceNum`) are never marked
 and never count toward min/max. Discount row: never marked.
 
@@ -171,7 +171,7 @@ space:
   `moveCompareColumn` path); focus and the live-region announcement follow
   as today. The contract names dragging explicitly; arrow keys go through
   the same manual-reorder path, so clearing there is the consistent reading
-  (confirm at review).
+  (maintainer-confirmed at plan review, 2026-12-31).
 - Row heights locked for the drag (`dragRowHeights`) stay valid: sorting
   reorders columns, not rows, so row measurements are order-independent.
 
@@ -243,13 +243,13 @@ implementation rather than newly grounded.
 - **[Replace-in-place targets the wrong column while sorted]** → decision 5
   resolves the replacement target by id; the manual checklist's
   column-replacement items are re-run with a sort active.
-- **[All-equal row marking is a judgment call]** → green-only marking
-  (decision 2), surfaced for confirmation at plan review; behavior is one
-  branch in the marking computation, cheap to flip.
+- **[All-equal row marking was a judgment call]** → green-only marking
+  (decision 2), confirmed by the maintainer at plan review (2026-12-31);
+  behavior is one branch in the marking computation, cheap to flip.
 - **[Keyboard-clears-sort extends the contract wording]** → same manual
-  reorder path as drag (decision 6), surfaced for confirmation at plan
-  review; without it, arrow moves would be visually overwritten by the
-  re-sort, which is worse than the contract's silence.
+  reorder path as drag (decision 6), confirmed by the maintainer at plan
+  review (2026-12-31); without it, arrow moves would be visually overwritten
+  by the re-sort, which is worse than the contract's silence.
 - **[Sort on a non-rendered extra row is invisible]** → kept in state per
   decision 5; the symbol reappears with its row when a model with that key is
   added. Documented behavior, not a bug.

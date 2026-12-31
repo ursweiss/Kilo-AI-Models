@@ -7,8 +7,9 @@ run its `Verify:` line, post the gate report, wait for maintainer approval
 (docs/development.md step 3).
 
 Reference: `proposal.md` (what/why), `specs/model-comparison/spec.md`
-(behavior contract), `design.md` (decisions 1–8; the two confirm-at-review
-items are decisions 2 and 6).
+(behavior contract), `design.md` (decisions 1–8; the two judgment calls —
+decisions 2 and 6 — were confirmed by the maintainer at plan review,
+2026-12-31).
 
 ## 1. Min/max value marking
 
@@ -107,7 +108,7 @@ own fresh session (restart rule, docs/development.md).
   behaves like mouse, a sub-threshold press changes nothing, the new manual
   order survives a reload.
 - [ ] 3.2 Clear the active sort on ArrowLeft/ArrowRight grip moves (design
-  6, confirm-at-review item): clear `compareSort` first, then move the
+  6, maintainer-confirmed at plan review): clear `compareSort` first, then move the
   column one position in the manual order via the existing
   `moveCompareColumn` path; focus and the live-region announcement follow as
   today. Verify: `node --check app.js`; manual — arrow-moving a focused
