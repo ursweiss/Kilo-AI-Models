@@ -32,6 +32,10 @@ description is the contract this change implements exactly).
   search column — the session result matches the reload state (model
   columns and the `+` column only). Filling a column through its search
   field keeps its existing behavior: the fill consumes that column.
+- **`+` focuses the new search field** (maintainer request, 2027-01-01):
+  clicking `+` appends an empty column and moves focus to its search
+  field — saving one click. The suggestion popup opening on focus is the
+  existing focus behavior, unchanged.
 - **`+` columns stay session-only**: empty columns added via `+` do not
   survive a reload — unchanged semantics, now explicit and spec-covered.
 - **Docs in the same commit**: the AGENTS.md "Compare grid scaffold" manual

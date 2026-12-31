@@ -23,6 +23,12 @@ remove just that empty column.
 - **THEN** another empty column with a search field appears right of the last
   column
 
+#### Scenario: Plus focuses the new search field
+
+- **WHEN** the user clicks `+`
+- **THEN** the new empty column's search field receives focus, and its
+  suggestion popup opens as it would on any focus
+
 #### Scenario: Clear all removes every column
 
 - **WHEN** the user clicks **Clear all**

@@ -194,6 +194,21 @@ the fix (spec-drift rule); the "Column replacement" item's "the lone empty
 column with no models stays" stays valid. The `model-comparison` spec delta
 merges into `openspec/specs/` at archive time on this branch.
 
+### 7. `+` focuses the new column's search field (maintainer request, 2027-01-01)
+
+Clicking `+` appends an empty column and moves focus to that column's
+search field — it saves one click and lets the user type immediately.
+Implementation: after `renderCompare()` in the `+` click handler, focus the
+last `.compare-search-input` in the head row — empty columns render after
+the model columns, so the last one is the new column. Focusing fires the
+existing focusin handler, so the new field's suggestion popup opens exactly
+as it would on any focus — no new popup logic; a popup open on another
+field closes first (existing behavior).
+
+*Alternatives rejected:* focusing inside `renderCompare` whenever an empty
+column appears — the wrong trigger: focus should move on the explicit `+`
+action only, not on reloads, removals or any other re-render.
+
 ## Risks / Trade-offs
 
 - **[Invariant runs on every `refreshCompare`, incl. sort toggles and
