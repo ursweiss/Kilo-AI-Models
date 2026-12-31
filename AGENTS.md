@@ -349,6 +349,8 @@ Durable architectural decisions live in `docs/adr/` (index:
   search + age together.
 - Copy icon → clipboard contains the `id`; execCommand fallback works.
 - Tooltips stay within viewport; pricing "+N" tooltip lists extra keys as labeled rows (human-readable label, right-aligned value), sorted alphabetically; a zero `discount` is hidden, and no button is shown when nothing remains.
+- View switcher (Models/Compare): renders at the top right of the header, styled like the release-date filter pills (shared `.pill-group` rules); the active button shows the highlight and `aria-pressed="true"`, the other `"false"`; switching is instant — no network request and the status line's fetched time is unchanged across switches; loading and error states are visible from both views; the page still opens from `file://` and switching works there.
+- Compare grid scaffold: with models loaded, Compare shows exactly one empty column with a search field on top; `+` appends another empty column; Clear all returns to the single empty-column state; horizontal scroll keeps the field-label column fixed, vertical scroll keeps the model-name header row fixed, and the corner cell stays fixed on both axes with no borders disappearing while scrolling; every column is ≤ ~280 px wide; rows align across columns; console clean.
 - `serve.py`: 404 for missing statics, 405 for POST-to-proxy, upstream outage
   → understandable JSON error, port-in-use message.
 - Docker: `docker compose up --build` serves the app on `http://127.0.0.1:8765`

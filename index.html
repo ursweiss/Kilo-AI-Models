@@ -14,8 +14,13 @@
       <h1>Kilo AI Models</h1>
       <p class="subtitle">Every LLM model on the Kilo AI gateway</p>
     </div>
+    <div class="view-switcher pill-group" role="group" aria-label="View">
+      <button type="button" data-view="models" class="active" aria-pressed="true">Models</button>
+      <button type="button" data-view="compare" aria-pressed="false">Compare</button>
+    </div>
   </header>
 
+  <div id="models-controls">
   <div class="controls">
     <div class="search-wrap">
       <svg class="search-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
@@ -27,7 +32,7 @@
     </div>
     <div class="age-filter" role="group" aria-label="Release date filter">
       <span class="age-filter-label">Released</span>
-      <div class="age-filter-buttons">
+      <div class="age-filter-buttons pill-group">
         <button type="button" data-age="any" aria-pressed="true">Any</button>
         <button type="button" data-age="1w" aria-pressed="false">1 Week</button>
         <button type="button" data-age="1m" aria-pressed="false">1 Month</button>
@@ -37,6 +42,7 @@
       </div>
     </div>
     <p class="status-line" id="status-line" role="status" aria-live="polite"></p>
+  </div>
   </div>
 
   <div class="status-area" id="status-area">
@@ -59,6 +65,7 @@
     </div>
   </div>
 
+  <div id="models-view">
   <main class="table-wrapper" id="table-wrapper" hidden>
     <table class="models-table" id="models-table">
       <thead>
@@ -75,6 +82,23 @@
       <tbody id="models-body"></tbody>
     </table>
   </main>
+  </div>
+
+  <section id="compare-view" hidden>
+    <div class="compare-toolbar">
+      <span class="compare-count" id="compare-count" role="status" aria-live="polite">0 models compared</span>
+      <button type="button" class="btn" id="compare-clear-btn" hidden>Clear all</button>
+    </div>
+    <div class="compare-wrapper" id="compare-wrapper">
+      <table class="compare-table" id="compare-table">
+        <colgroup id="compare-colgroup"></colgroup>
+        <thead>
+          <tr id="compare-head-row"></tr>
+        </thead>
+        <tbody id="compare-body"></tbody>
+      </table>
+    </div>
+  </section>
 
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 

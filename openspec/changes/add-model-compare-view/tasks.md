@@ -17,7 +17,7 @@ may get their own fresh session per the restart rule.
 
 ## 1. Navigation and grid skeleton
 
-- [ ] 1.1 Add the Models/Compare switcher and the view containers. In
+- [x] 1.1 Add the Models/Compare switcher and the view containers. In
   `index.html`: a view switcher (two pill buttons with `data-view`,
   `aria-pressed`) as the right-hand flex child of the header; wrap the
   existing `.controls` in `#models-controls` and the table in
@@ -37,7 +37,7 @@ may get their own fresh session per the restart rule.
   `"false"`; loading and error states are visible from both views; console
   clean at `http://127.0.0.1:8765`; the page still opens from `file://`.
 
-- [ ] 1.2 Build the sticky grid scaffold and the empty-column state
+- [x] 1.2 Build the sticky grid scaffold and the empty-column state
   machine (design decisions 2–3): `.compare-table` with
   `table-layout: fixed` + `<colgroup>` (label column 160 px, model/empty
   columns 260 px, trailing `+` column ~44 px), `border-collapse: separate`

@@ -56,6 +56,19 @@
   var VIA = null;
   var SEARCH_TIMER = null;
 
+  // Compare view state — compareIds holds the model ids in column order and
+  // is the single source of truth (design decision 3); emptyColumns counts
+  // the empty columns with a search field on top. Persistence lands in task
+  // 3.2 under kilo-models-compare:v1.
+  var COMPARE_EMPTY_DEFAULT = 1;
+  var LABEL_COL_WIDTH = 160;
+  var MODEL_COL_WIDTH = 260;
+  var ADD_COL_WIDTH = 44;
+  var COL_GAP = 10; // must match border-spacing in styles.css
+  var compareIds = [];
+  var emptyColumns = COMPARE_EMPTY_DEFAULT;
+  var activeView = "models";
+
   function saveState() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -81,6 +94,17 @@
   var tooltip = document.getElementById("tooltip");
   var ths = Array.prototype.slice.call(document.querySelectorAll("th[data-sort]"));
   var ageButtons = Array.prototype.slice.call(document.querySelectorAll(".age-filter-buttons button[data-age]"));
+
+  var modelsControls = document.getElementById("models-controls");
+  var modelsView = document.getElementById("models-view");
+  var compareView = document.getElementById("compare-view");
+  var compareCount = document.getElementById("compare-count");
+  var compareClearBtn = document.getElementById("compare-clear-btn");
+  var compareTable = document.getElementById("compare-table");
+  var compareColgroup = document.getElementById("compare-colgroup");
+  var compareHeadRow = document.getElementById("compare-head-row");
+  var compareBody = document.getElementById("compare-body");
+  var viewButtons = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
 
   // ---- helpers -------------------------------------------------------------
 
@@ -486,11 +510,17 @@
     });
   }
 
+  // The loading and error boxes are shared by both views (one fetch, one data
+  // state); the empty-state box is filter-driven and only shown while the
+  // models view is active (design decision 1).
+  var statusMode = "none";
+
   function setStatusArea(which) {
+    statusMode = which;
     loadingState.hidden = which !== "loading";
     errorState.hidden = which !== "error";
-    emptyState.hidden = which !== "empty";
-    statusArea.hidden = which === "none";
+    emptyState.hidden = !(which === "empty" && activeView === "models");
+    statusArea.hidden = which === "none" || (which === "empty" && activeView !== "models");
   }
 
   function render() {
@@ -524,6 +554,92 @@
     tableWrapper.hidden = false;
     setStatusArea("none");
     modelsBody.innerHTML = sorted.map(renderRow).join("");
+  }
+
+  // ---- compare view ---------------------------------------------------------
+
+  function updateViewSwitcher() {
+    viewButtons.forEach(function (btn) {
+      var active = btn.getAttribute("data-view") === activeView;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  // Toggles the view containers and switcher states, then renders the target
+  // from the already-loaded MODELS — no fetch, so switching is instant (design
+  // decision 1). The loading/error boxes stay view-independent; the empty box
+  // is re-evaluated for the active view.
+  function switchView(view) {
+    if (view !== "models" && view !== "compare") return;
+    activeView = view;
+    modelsControls.hidden = view !== "models";
+    modelsView.hidden = view !== "models";
+    compareView.hidden = view !== "compare";
+    updateViewSwitcher();
+    if (view === "compare") {
+      renderCompare();
+    } else {
+      render();
+    }
+    setStatusArea(statusMode);
+  }
+
+  function clearCompare() {
+    compareIds = [];
+    emptyColumns = COMPARE_EMPTY_DEFAULT;
+    renderCompare();
+    render(); // keep the list view's compare-toggle states in sync (task 2.1)
+  }
+
+  // Renders the grid scaffold: sticky corner cell, one header cell per column
+  // (model columns in task 2.2; empty columns carry a search field on top),
+  // the trailing + column, the toolbar count and Clear all (design decisions
+  // 2–3). Field rows appear once model columns exist.
+  function renderCompare() {
+    hideTooltip();
+
+    var n = compareIds.length;
+    compareCount.textContent = n === 1 ? "1 model compared" : n + " models compared";
+    compareClearBtn.hidden = n === 0;
+
+    // Fixed column widths: label column, one per model column, one per empty
+    // column, trailing + column (table-layout: fixed keeps the ~280 px cap).
+    // The width must be set explicitly — a block-level table with width: auto
+    // fills the wrapper instead of shrink-wrapping. It equals the column
+    // widths plus the border-spacing gaps between and around the column
+    // boxes (COL_GAP must match border-spacing in styles.css). With no model
+    // column the body is empty and the header row closes its box.
+    var colCount = n + emptyColumns;
+    var columnCount = colCount + 2; // label + models/empties + trailing +
+    var total = LABEL_COL_WIDTH + colCount * MODEL_COL_WIDTH + ADD_COL_WIDTH +
+      COL_GAP * (columnCount + 1);
+    compareTable.style.width = total + "px";
+    compareTable.classList.toggle("compare-table-empty", n === 0);
+
+    var colgroup = '<col style="width:' + LABEL_COL_WIDTH + 'px">';
+    for (var c = 0; c < colCount; c++) {
+      colgroup += '<col style="width:' + MODEL_COL_WIDTH + 'px">';
+    }
+    colgroup += '<col style="width:' + ADD_COL_WIDTH + 'px">';
+    compareColgroup.innerHTML = colgroup;
+
+    var head = '<th class="compare-corner" scope="col"></th>';
+    for (var e = 0; e < emptyColumns; e++) {
+      head +=
+        '<th class="compare-empty-head" scope="col">' +
+          '<div class="compare-search">' +
+            '<input type="search" class="compare-search-input" placeholder="Search models\u2026" aria-label="Search models to add to the comparison" autocomplete="off" spellcheck="false">' +
+          '</div>' +
+        '</th>';
+    }
+    head +=
+      '<th class="compare-add-head" scope="col">' +
+        '<button type="button" class="compare-add-btn" data-compare-add aria-label="Add another empty column" title="Add column">+</button>' +
+      '</th>';
+    compareHeadRow.innerHTML = head;
+
+    compareBody.innerHTML = "";
   }
 
   // ---- tooltip --------------------------------------------------------------
@@ -698,6 +814,25 @@
   });
 
   retryBtn.addEventListener("click", function () { init(); });
+
+  viewButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      switchView(btn.getAttribute("data-view"));
+    });
+  });
+
+  // Delegated so re-renders never need re-binding (the + button is rebuilt
+  // with every renderCompare).
+  compareView.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.closest("[data-compare-add]")) {
+      emptyColumns += 1;
+      renderCompare();
+    }
+  });
+
+  compareClearBtn.addEventListener("click", clearCompare);
 
   // ---- states --------------------------------------------------------------
 

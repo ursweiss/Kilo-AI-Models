@@ -139,7 +139,10 @@ body {
   white-space: nowrap;
 }
 
-.age-filter-buttons {
+/* Shared pill-button group — the release-age filter and the Models/Compare
+   view switcher use the same styling (one set of rules, no duplication). */
+
+.pill-group {
   display: flex;
   gap: 2px;
   background: var(--surface);
@@ -148,7 +151,7 @@ body {
   padding: 3px;
 }
 
-.age-filter-buttons button {
+.pill-group button {
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -162,19 +165,19 @@ body {
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.age-filter-buttons button:hover { color: var(--text); }
+.pill-group button:hover { color: var(--text); }
 
-.age-filter-buttons button:focus-visible {
+.pill-group button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.age-filter-buttons button.active {
+.pill-group button.active {
   color: #0d1117;
   background: var(--accent);
 }
 
-.age-filter-buttons button.active:hover { color: #0d1117; }
+.pill-group button.active:hover { color: #0d1117; }
 
 /* ---- status areas ---- */
 
@@ -569,6 +572,162 @@ button.chip:focus-visible {
 }
 
 .cell-expires .badge-danger { vertical-align: 1px; margin-left: 6px; }
+
+/* ---- compare view ---- */
+
+#models-controls[hidden],
+#models-view[hidden],
+#compare-view[hidden] { display: none; }
+
+.compare-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.compare-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.compare-wrapper {
+  overflow: auto;
+  max-height: calc(100vh - 190px);
+}
+
+/* Models as columns, fields as rows. border-collapse: separate with
+   per-cell borders — collapsed borders vanish from sticky cells while
+   scrolling (design decision 2). border-spacing carries the gap between the
+   column boxes; table-layout: fixed + colgroup widths keep every column at
+   the ~280 px cap. Each column reads as its own box on the page background
+   (maintainer gate decision, 2026-12-31). */
+
+.compare-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 10px 0;
+  font-size: 13px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 8px 12px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface); /* opaque — scrolled content never shows through */
+  text-align: left;
+  vertical-align: top;
+}
+
+/* Sticky model-name header row. */
+
+.compare-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* Sticky field-label column. */
+
+.compare-table tbody th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* Rounded bottom ends of each column box; with an empty body (no model
+   column yet) the header row closes its box on all corners. */
+
+.compare-table tbody tr:last-child th,
+.compare-table tbody tr:last-child td {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+.compare-table.compare-table-empty thead th {
+  border-radius: var(--radius);
+}
+
+/* Sticky corner cell — fixed on both scroll axes, above the other sticky
+   cells. */
+
+.compare-table thead th.compare-corner {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  background: var(--surface-2);
+}
+
+/* Head-cell padding overrides the generic cell rule (higher specificity). */
+
+.compare-table .compare-empty-head { padding: 8px; }
+
+.compare-search-input {
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.compare-search-input::placeholder { color: var(--text-muted); }
+
+.compare-search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.18);
+}
+
+.compare-search-input::-webkit-search-cancel-button { display: none; }
+
+.compare-table .compare-add-head { padding: 4px; }
+
+.compare-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 36px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.compare-add-btn:hover {
+  color: var(--accent);
+  background: var(--surface-3);
+}
+
+.compare-add-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 
 /* ---- tooltip ---- */
 

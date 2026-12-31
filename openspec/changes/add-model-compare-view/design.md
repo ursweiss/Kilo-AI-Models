@@ -80,17 +80,25 @@ across columns, `scope="row"`/`scope="col"` semantics and screen-reader
 navigation come for free. Sticky mechanism (the app already uses sticky
 `thead` inside a scroll wrapper, so the pattern is proven here):
 
-- `.compare-wrapper { overflow: auto; }` — the scroll container.
+- `.compare-wrapper { overflow: auto; }` — the scroll container, visually
+  transparent (no border, background or shadow): the grid reads as a row of
+  independent column boxes on the page background, not one wide slab
+  (maintainer gate decision, 2026-12-31).
 - Model-name header row: `thead th { position: sticky; top: 0; z-index: 2; }`.
 - Field labels: `tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; }`.
 - Corner cell: sticky top **and** left, `z-index: 3`.
-- Opaque backgrounds (`--surface-2` header, `--surface` labels) so scrolled
-  content never shows through.
-- `border-collapse: separate; border-spacing: 0` with per-cell borders —
-  collapsed borders vanish from sticky cells while scrolling (known
-  pitfall); the list table keeps `collapse`, the compare grid uses its own
-  class (`.compare-table`), sharing the visual language via the CSS
-  variables.
+- Opaque backgrounds (`--surface-2` header, `--surface` labels and cells) so
+  scrolled content never shows through.
+- `border-collapse: separate` with per-cell borders — collapsed borders
+  vanish from sticky cells while scrolling (known pitfall); `border-spacing`
+  carries the small horizontal gap between the column boxes (zero vertically,
+  so a column stays continuous inside its box); the list table keeps
+  `collapse`, the compare grid uses its own class (`.compare-table`), sharing
+  the visual language via the CSS variables. Each column's cells carry the
+  box's background and edge borders; rounded ends are CSS-only — top corners
+  on `thead th`, bottom corners on `tbody tr:last-child` cells, and a
+  `compare-table-empty` class (set while no model column exists, so the body
+  is empty) closes the header box on all corners.
 - `table-layout: fixed` + `<colgroup>` widths: label column 160 px, each
   model/empty column 260 px (within the ~280 px cap), trailing `+` column
   ~44 px. Fixed widths guarantee the cap and keep columns uniform; the
