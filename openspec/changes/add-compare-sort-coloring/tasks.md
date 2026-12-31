@@ -13,7 +13,7 @@ decisions 2 and 6 — were confirmed by the maintainer at plan review,
 
 ## 1. Min/max value marking
 
-- [ ] 1.1 Add the per-row marking computation in `app.js`: for each colored
+- [x] 1.1 Add the per-row marking computation in `app.js`: for each colored
   row (Input, Output, present extra-pricing rows except Discount, Context,
   Created, Expires) extract defined values via the design-1 extraction
   helpers, compute min/max, and pass a per-model mark (`best`/`worst`/null)
@@ -25,13 +25,13 @@ decisions 2 and 6 — were confirmed by the maintainer at plan review,
   per field (cheapest green / dearest red, biggest context green, newest
   created green, farthest expiry green) and no cell outside the contract's
   rows is marked.
-- [ ] 1.2 Add `.compare-best` / `.compare-worst` rules in `styles.css`:
+- [x] 1.2 Add `.compare-best` / `.compare-worst` rules in `styles.css`:
   `var(--green)` / `var(--red)` with `font-weight: 600`, dark theme only;
   the Expires row's Deprecated badge keeps its own styling. Verify: marked
   values render visibly bolder than unmarked ones in the same row; colors
   match the existing `--green`/`--red` variables; no light-theme rule
   exists.
-- [ ] 1.3 Add the AGENTS.md manual-checklist items for coloring: per-field
+- [x] 1.3 Add the AGENTS.md manual-checklist items for coloring: per-field
   coloring incl. ties, missing/dynamic values unmarked, bolder marked
   values, features off at 0/1 models. Verify: the items are present in
   AGENTS.md and each maps to a spec scenario in the delta.

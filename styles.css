@@ -946,6 +946,21 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
 
 .compare-table td { overflow-wrap: anywhere; }
 
+/* Min/max marking (KIL-3, design decision 2): best value green, worst value
+   red — both bolder than unmarked values. Dark theme only (no light variant
+   exists); the Expires row's Deprecated badge keeps its own .badge-danger
+   styling, which sets its own colors. */
+
+.compare-table td.compare-best {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.compare-table td.compare-worst {
+  color: var(--red);
+  font-weight: 600;
+}
+
 /* ---- tooltip ---- */
 
 .tooltip {

@@ -691,6 +691,66 @@
     return keys;
   }
 
+  // Comparable value of a compare row for one model (design decision 1): a
+  // number for prices/context/created, an ISO string for expires, or null
+  // when the value is undefined (missing key, "—"/"unknown" placeholder,
+  // dynamic "-1" price). discount has no value — it is never marked.
+  function compareRowValue(model, field) {
+    switch (field) {
+      case "input":
+        return priceNum(model.pricing && typeof model.pricing === "object" ? model.pricing.prompt : null);
+      case "output":
+        return priceNum(model.pricing && typeof model.pricing === "object" ? model.pricing.completion : null);
+      case "context":
+        return numOrNull(model.context_length);
+      case "created":
+        return createdNum(model);
+      case "expires":
+        return expiresStr(model);
+      default:
+        break;
+    }
+    if (field !== "discount" && EXTRA_KEYS.indexOf(field) !== -1) {
+      var item = findExtra(model, field);
+      return item ? priceNum(item.raw) : null;
+    }
+    return null;
+  }
+
+  // Min/max marking (design decision 2): with at least two compared models,
+  // every cell sharing the row's best value is marked "best" (green) and
+  // every cell sharing the worst value "worst" (red); bestIsMax picks the
+  // quality direction — price rows are best cheapest, Context/Created/
+  // Expires best largest/latest. All-equal defined values mark green only
+  // (a cell cannot be both colors); ties mark every sharing cell; undefined
+  // values are never marked and never count. Returns an id → "best"/"worst"
+  // map; empty below two models or when every value is undefined.
+  function computeRowMarks(models, field, bestIsMax) {
+    var marks = {};
+    if (!models || models.length < 2) return marks;
+    var defined = [];
+    models.forEach(function (m) {
+      var v = compareRowValue(m, field);
+      if (v !== null) defined.push(v);
+    });
+    if (!defined.length) return marks;
+    var min = defined[0];
+    var max = defined[0];
+    defined.forEach(function (v) {
+      if (v < min) min = v; // "<" orders numbers and ISO strings alike
+      if (v > max) max = v;
+    });
+    var best = bestIsMax ? max : min;
+    var worst = bestIsMax ? min : max;
+    models.forEach(function (m) {
+      var v = compareRowValue(m, field);
+      if (v === null) return;
+      if (min === max || v === best) marks[String(m.id)] = "best";
+      else if (v === worst) marks[String(m.id)] = "worst";
+    });
+    return marks;
+  }
+
   function compareHeadHtml(model, pos, total) {
     var id = String(model.id || "");
     var name = String(model.name || "").trim() || id;
@@ -711,10 +771,14 @@
     '</th>';
   }
 
-  function compareRowHtml(label, cellHtml, models, height) {
+  // One field row: label cell plus one <td> per model. marks (design
+  // decision 2) maps a model id to "best"/"worst"; the matching <td> carries
+  // the compare-best/compare-worst class.
+  function compareRowHtml(label, cellHtml, models, height, marks) {
     var cells = "";
     for (var i = 0; i < models.length; i++) {
-      cells += "<td>" + cellHtml(models[i]) + "</td>";
+      var mark = marks ? marks[String(models[i].id)] : null;
+      cells += "<td" + (mark ? ' class="compare-' + mark + '"' : "") + ">" + cellHtml(models[i]) + "</td>";
     }
     var style = height ? ' style="height:' + height + 'px"' : "";
     return "<tr" + style + '><th scope="row">' + escapeHtml(label) + "</th>" + cells + "</tr>";
@@ -762,19 +826,21 @@
     var html = "<tr" + headStyle + '><th scope="row">Description</th>' + firstCells + "</tr>";
     html += compareRowHtml("Input", function (m) {
       return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.prompt : null);
-    }, rowModels, heights && heights[1]);
+    }, rowModels, heights && heights[1], computeRowMarks(unionModels, "input", false));
     html += compareRowHtml("Output", function (m) {
       return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.completion : null);
-    }, rowModels, heights && heights[2]);
+    }, rowModels, heights && heights[2], computeRowMarks(unionModels, "output", false));
     extraKeys.forEach(function (key, i) {
+      // Discount is a percentage, not a price — never marked (design decision 2).
       html += compareRowHtml(extraLabel(key), function (m) {
         return extraCellHtml(findExtra(m, key));
-      }, rowModels, heights && heights[3 + i]);
+      }, rowModels, heights && heights[3 + i],
+      key === "discount" ? null : computeRowMarks(unionModels, key, false));
     });
     html += compareRowHtml("Context", function (m) {
       var c = numOrNull(m.context_length);
       return c === null ? '<span class="muted">—</span>' : escapeHtml(formatContext(c));
-    }, rowModels, heights && heights[3 + extraKeys.length]);
+    }, rowModels, heights && heights[3 + extraKeys.length], computeRowMarks(unionModels, "context", true));
     html += compareRowHtml("Input modality", function (m) {
       return badgesHtml(modList(m, "input_modalities"));
     }, rowModels, heights && heights[4 + extraKeys.length]);
@@ -784,12 +850,12 @@
     html += compareRowHtml("Created", function (m) {
       var c = createdNum(m);
       return c === null ? '<span class="muted">unknown</span>' : escapeHtml(formatDate(c) || "unknown");
-    }, rowModels, heights && heights[6 + extraKeys.length]);
+    }, rowModels, heights && heights[6 + extraKeys.length], computeRowMarks(unionModels, "created", true));
     html += compareRowHtml("Expires", function (m) {
       var e = expiresStr(m);
       if (e === null) return '<span class="muted">—</span>';
       return escapeHtml(e) + ' <span class="badge badge-danger" title="Model is deprecated — expires ' + escapeHtml(e) + '">Deprecated</span>';
-    }, rowModels, heights && heights[7 + extraKeys.length]);
+    }, rowModels, heights && heights[7 + extraKeys.length], computeRowMarks(unionModels, "expires", true));
     return html;
   }
 
