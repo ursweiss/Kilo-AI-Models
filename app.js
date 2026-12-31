@@ -28,6 +28,27 @@
     return AGE_OPTIONS[0];
   }
 
+  // Row-sort vocabulary for the compare grid (add-compare-sort-coloring,
+  // design decision 1): every sortable row key with its quality direction
+  // and its button action. bestIsMax — the largest value is best (Context,
+  // Created, Expires); the smallest is best for prices and name. discount
+  // is never a sort field (a percentage, not a price).
+  var SORT_FIELDS = {
+    name: { bestIsMax: false, action: "alphabetically first" },
+    input: { bestIsMax: false, action: "cheapest first" },
+    output: { bestIsMax: false, action: "cheapest first" },
+    request: { bestIsMax: false, action: "cheapest first" },
+    image: { bestIsMax: false, action: "cheapest first" },
+    web_search: { bestIsMax: false, action: "cheapest first" },
+    internal_reasoning: { bestIsMax: false, action: "cheapest first" },
+    input_cache_read: { bestIsMax: false, action: "cheapest first" },
+    input_cache_write: { bestIsMax: false, action: "cheapest first" },
+    context: { bestIsMax: true, action: "biggest first" },
+    created: { bestIsMax: true, action: "newest first" },
+    expires: { bestIsMax: true, action: "farthest first" }
+  };
+  var SORT_FIELD_KEYS = Object.keys(SORT_FIELDS);
+
   var COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
   var INFO_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1.05" fill="currentColor"/></svg>';
   // Two-column glyph for the per-row compare toggle; filled while added.
@@ -57,12 +78,17 @@
 
   var state = loadState();
 
-  // Compare persistence (design decision 6): {"ids":[ … ], "view": …} —
-  // column order plus the active view; same guards as the table key —
-  // try/catch around read+parse, shape validation, string-only ids,
-  // duplicates collapsed first-wins, view validated against the two ids.
+  // Compare persistence (design decision 6): {"ids":[ … ], "view": …,
+  // "sort": …} — column order plus the active view plus the active row sort;
+  // same guards as the table key — try/catch around read+parse, shape
+  // validation, string-only ids, duplicates collapsed first-wins, view
+  // validated against the two ids. The sort validates independently of
+  // ids/view (add-compare-sort-coloring design decision 4): kept only as a
+  // known row key with a known direction; anything else (unknown field, bad
+  // direction, wrong shape, absent) degrades to unsorted with the rest of
+  // the state intact. Old {ids, view} values load unsorted — no migration.
   function loadCompareState() {
-    var fallback = { ids: [], view: "models" };
+    var fallback = { ids: [], view: "models", sort: null };
     try {
       var raw = window.localStorage.getItem(COMPARE_KEY);
       if (!raw) return fallback;
@@ -74,7 +100,14 @@
           if (typeof id === "string" && ids.indexOf(id) === -1) ids.push(id);
         });
       }
-      return { ids: ids, view: parsed.view === "compare" ? "compare" : "models" };
+      var sort = null;
+      var s = parsed.sort;
+      if (s && typeof s === "object" && !Array.isArray(s) &&
+          SORT_FIELD_KEYS.indexOf(s.field) !== -1 &&
+          (s.dir === "asc" || s.dir === "desc")) {
+        sort = { field: s.field, dir: s.dir };
+      }
+      return { ids: ids, view: parsed.view === "compare" ? "compare" : "models", sort: sort };
     } catch (e) {
       return fallback;
     }
@@ -85,10 +118,12 @@
   var VIA = null;
   var SEARCH_TIMER = null;
 
-  // Compare view state — compareIds holds the model ids in column order and
-  // is the single source of truth (design decision 3); emptyColumns counts
-  // the empty columns with a search field on top. Persistence lands in task
-  // 3.2 under kilo-models-compare:v1.
+  // Compare view state — compareIds holds the model ids in column order (the
+  // manual order) and is the single source of truth (design decision 3);
+  // compareSort is the persisted sort overlay {field, dir} or null
+  // (add-compare-sort-coloring design decision 4) — it reorders the visible
+  // columns only, never compareIds; emptyColumns counts the empty columns
+  // with a search field on top. Persistence lands under kilo-models-compare:v1.
   var COMPARE_EMPTY_DEFAULT = 1;
   var LABEL_COL_WIDTH = 160;
   var MODEL_COL_WIDTH = 280; // the ~280 px cap — widened so names breathe
@@ -96,6 +131,7 @@
   var COL_GAP = 10; // must match border-spacing in styles.css
   var compareStored = loadCompareState();
   var compareIds = compareStored.ids;
+  var compareSort = compareStored.sort || null;
   var emptyColumns = COMPARE_EMPTY_DEFAULT;
   var activeView = compareStored.view;
 
@@ -105,9 +141,13 @@
     } catch (e) { /* storage unavailable — ignore */ }
   }
 
+  // The sort field is always written — null when unsorted (design decision
+  // 4); kilo-models-table:v1 is untouched by any compare operation.
   function saveCompare() {
     try {
-      window.localStorage.setItem(COMPARE_KEY, JSON.stringify({ ids: compareIds, view: activeView }));
+      window.localStorage.setItem(COMPARE_KEY, JSON.stringify({
+        ids: compareIds, view: activeView, sort: compareSort
+      }));
     } catch (e) { /* storage unavailable — ignore */ }
   }
 
@@ -645,6 +685,7 @@
     compareIds = [];
     emptyColumns = COMPARE_EMPTY_DEFAULT;
     replaceSlotIndex = null;
+    compareSort = null; // Clear all clears the sort (design decision 7)
     refreshCompare();
   }
 
@@ -691,6 +732,113 @@
     return keys;
   }
 
+  // Comparable value of a compare row for one model (design decision 1): a
+  // number for prices/context/created, an ISO string for expires, or null
+  // when the value is undefined (missing key, "—"/"unknown" placeholder,
+  // dynamic "-1" price). discount has no value — it is never marked.
+  function compareRowValue(model, field) {
+    switch (field) {
+      case "name":
+        return (String(model.name || "").trim() || String(model.id || "")).toLowerCase();
+      case "input":
+        return priceNum(model.pricing && typeof model.pricing === "object" ? model.pricing.prompt : null);
+      case "output":
+        return priceNum(model.pricing && typeof model.pricing === "object" ? model.pricing.completion : null);
+      case "context":
+        return numOrNull(model.context_length);
+      case "created":
+        return createdNum(model);
+      case "expires":
+        return expiresStr(model);
+      default:
+        break;
+    }
+    if (field !== "discount" && EXTRA_KEYS.indexOf(field) !== -1) {
+      var item = findExtra(model, field);
+      return item ? priceNum(item.raw) : null;
+    }
+    return null;
+  }
+
+  // Min/max marking (design decision 2): with at least two compared models,
+  // every cell sharing the row's best value is marked "best" (green) and
+  // every cell sharing the worst value "worst" (red); bestIsMax picks the
+  // quality direction — price rows are best cheapest, Context/Created/
+  // Expires best largest/latest. All-equal defined values mark green only
+  // (a cell cannot be both colors); ties mark every sharing cell; undefined
+  // values are never marked and never count. Returns an id → "best"/"worst"
+  // map; empty below two models or when every value is undefined.
+  function computeRowMarks(models, field, bestIsMax) {
+    var marks = {};
+    if (!models || models.length < 2) return marks;
+    var defined = [];
+    models.forEach(function (m) {
+      var v = compareRowValue(m, field);
+      if (v !== null) defined.push(v);
+    });
+    if (!defined.length) return marks;
+    var min = defined[0];
+    var max = defined[0];
+    defined.forEach(function (v) {
+      if (v < min) min = v; // "<" orders numbers and ISO strings alike
+      if (v > max) max = v;
+    });
+    var best = bestIsMax ? max : min;
+    var worst = bestIsMax ? min : max;
+    models.forEach(function (m) {
+      var v = compareRowValue(m, field);
+      if (v === null) return;
+      if (min === max || v === best) marks[String(m.id)] = "best";
+      else if (v === worst) marks[String(m.id)] = "worst";
+    });
+    return marks;
+  }
+
+  // Model-name comparison for sort tie-breaks — always ascending, whatever
+  // the sort direction (add-compare-sort-coloring design decision 3).
+  function compareByName(a, b) {
+    return String(a.name || a.id || "").toLowerCase()
+      .localeCompare(String(b.name || b.id || "").toLowerCase(), "en", { sensitivity: "base" });
+  }
+
+  // One sort field under the active direction (design decision 3):
+  // ascending puts the green (best) cells first, descending the red (worst)
+  // first; "<" orders numbers and ISO strings alike. Undefined values sort
+  // after every defined value when ascending and first (with the red group)
+  // when descending; ties — equal values or both undefined — break by model
+  // name ascending, always, so descending is not a plain reverse.
+  function compareSortPair(a, b, field, dir) {
+    var va = compareRowValue(a, field);
+    var vb = compareRowValue(b, field);
+    var aU = va === null;
+    var bU = vb === null;
+    if (aU && bU) return compareByName(a, b);
+    if (aU) return dir === "desc" ? -1 : 1;
+    if (bU) return dir === "desc" ? 1 : -1;
+    var c = va < vb ? -1 : va > vb ? 1 : 0;
+    if (c === 0) return compareByName(a, b);
+    var factor = dir === "desc" ? -1 : 1;
+    if (SORT_FIELDS[field].bestIsMax) factor = -factor;
+    return c * factor;
+  }
+
+  // The sort overlay applied (design decision 5): a sorted copy of the model
+  // list — compareIds keeps the manual order. Applies only with ≥ 2 models
+  // and when the sort's row renders: a saved extra-pricing sort whose row is
+  // absent keeps the state but has no visible effect.
+  function sortCompareModels(models) {
+    if (!compareSort || models.length < 2) return models;
+    var field = compareSort.field;
+    if (EXTRA_KEYS.indexOf(field) !== -1 &&
+        compareExtraKeys(models).indexOf(field) === -1) {
+      return models; // the row does not render — no visible effect
+    }
+    var dir = compareSort.dir;
+    return models.slice().sort(function (a, b) {
+      return compareSortPair(a, b, field, dir);
+    });
+  }
+
   function compareHeadHtml(model, pos, total) {
     var id = String(model.id || "");
     var name = String(model.name || "").trim() || id;
@@ -711,13 +859,42 @@
     '</th>';
   }
 
-  function compareRowHtml(label, cellHtml, models, height) {
+  // Sort controls for one header cell (add-compare-sort-coloring design
+  // decision 7): the right-aligned symbol button, which cycles the active
+  // row asc → desc → none — one control carries sorting and clearing, and
+  // its click target never moves beside a second button. The glyph and
+  // aria-sort follow the list view's pattern; the button is natively
+  // keyboard-operable (Tab + Enter/Space). field null — a non-sortable row,
+  // or fewer than two models compared — renders the plain label with no
+  // controls.
+  function compareSortHeadHtml(label, field) {
+    if (!field || !SORT_FIELDS[field]) return { attrs: "", inner: escapeHtml(label) };
+    var active = compareSort && compareSort.field === field;
+    var ariaSort = active ? (compareSort.dir === "asc" ? "ascending" : "descending") : "none";
+    var aria = "Sort by " + label + " — " + SORT_FIELDS[field].action;
+    var controls = '<button type="button" class="compare-sort-btn" data-compare-sort="' + escapeHtml(field) +
+      '" title="' + attr(aria) + '" aria-label="' + attr(aria) + '">' +
+      '<span class="compare-sort-indicator" aria-hidden="true"></span></button>';
+    return {
+      attrs: ' aria-sort="' + ariaSort + '"',
+      inner: '<div class="compare-row-head"><span class="compare-row-label">' + escapeHtml(label) + "</span>" + controls + "</div>"
+    };
+  }
+
+  // One field row: label cell plus one <td> per model. marks (design
+  // decision 2) maps a model id to "best"/"worst"; the matching <td> carries
+  // the compare-best/compare-worst class. field names the row's sort key
+  // (null for non-sortable rows and below two compared models) and drives
+  // the row header's sort controls.
+  function compareRowHtml(label, cellHtml, models, height, marks, field) {
     var cells = "";
     for (var i = 0; i < models.length; i++) {
-      cells += "<td>" + cellHtml(models[i]) + "</td>";
+      var mark = marks ? marks[String(models[i].id)] : null;
+      cells += "<td" + (mark ? ' class="compare-' + mark + '"' : "") + ">" + cellHtml(models[i]) + "</td>";
     }
     var style = height ? ' style="height:' + height + 'px"' : "";
-    return "<tr" + style + '><th scope="row">' + escapeHtml(label) + "</th>" + cells + "</tr>";
+    var head = compareSortHeadHtml(label, field);
+    return "<tr" + style + '><th scope="row"' + head.attrs + ">" + head.inner + "</th>" + cells + "</tr>";
   }
 
   // Field rows top→bottom (design decision 7): Description, Input, Output,
@@ -736,6 +913,10 @@
     };
     var extraKeys = compareExtraKeys(unionModels);
     var rowCount = 8 + extraKeys.length;
+    // Sort symbols render only with ≥ 2 models compared (design decision 7);
+    // the gate uses the full compared set, so a drag preview that hides one
+    // column never drops the symbols mid-gesture.
+    var sortEnabled = unionModels.length >= 2;
     var hasModel = entries.some(function (en) { return en.kind === "model"; });
     if (!hasModel) {
       var spacer = "";
@@ -762,34 +943,43 @@
     var html = "<tr" + headStyle + '><th scope="row">Description</th>' + firstCells + "</tr>";
     html += compareRowHtml("Input", function (m) {
       return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.prompt : null);
-    }, rowModels, heights && heights[1]);
+    }, rowModels, heights && heights[1], computeRowMarks(unionModels, "input", false),
+    sortEnabled ? "input" : null);
     html += compareRowHtml("Output", function (m) {
       return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.completion : null);
-    }, rowModels, heights && heights[2]);
+    }, rowModels, heights && heights[2], computeRowMarks(unionModels, "output", false),
+    sortEnabled ? "output" : null);
     extraKeys.forEach(function (key, i) {
+      // Discount is a percentage, not a price — never marked, never sortable
+      // (design decisions 1–2).
       html += compareRowHtml(extraLabel(key), function (m) {
         return extraCellHtml(findExtra(m, key));
-      }, rowModels, heights && heights[3 + i]);
+      }, rowModels, heights && heights[3 + i],
+      key === "discount" ? null : computeRowMarks(unionModels, key, false),
+      sortEnabled && key !== "discount" ? key : null);
     });
     html += compareRowHtml("Context", function (m) {
       var c = numOrNull(m.context_length);
       return c === null ? '<span class="muted">—</span>' : escapeHtml(formatContext(c));
-    }, rowModels, heights && heights[3 + extraKeys.length]);
+    }, rowModels, heights && heights[3 + extraKeys.length], computeRowMarks(unionModels, "context", true),
+    sortEnabled ? "context" : null);
     html += compareRowHtml("Input modality", function (m) {
       return badgesHtml(modList(m, "input_modalities"));
-    }, rowModels, heights && heights[4 + extraKeys.length]);
+    }, rowModels, heights && heights[4 + extraKeys.length], null, null);
     html += compareRowHtml("Output modality", function (m) {
       return badgesHtml(modList(m, "output_modalities"));
-    }, rowModels, heights && heights[5 + extraKeys.length]);
+    }, rowModels, heights && heights[5 + extraKeys.length], null, null);
     html += compareRowHtml("Created", function (m) {
       var c = createdNum(m);
       return c === null ? '<span class="muted">unknown</span>' : escapeHtml(formatDate(c) || "unknown");
-    }, rowModels, heights && heights[6 + extraKeys.length]);
+    }, rowModels, heights && heights[6 + extraKeys.length], computeRowMarks(unionModels, "created", true),
+    sortEnabled ? "created" : null);
     html += compareRowHtml("Expires", function (m) {
       var e = expiresStr(m);
       if (e === null) return '<span class="muted">—</span>';
       return escapeHtml(e) + ' <span class="badge badge-danger" title="Model is deprecated — expires ' + escapeHtml(e) + '">Deprecated</span>';
-    }, rowModels, heights && heights[7 + extraKeys.length]);
+    }, rowModels, heights && heights[7 + extraKeys.length], computeRowMarks(unionModels, "expires", true),
+    sortEnabled ? "expires" : null);
     return html;
   }
 
@@ -824,6 +1014,10 @@
       var m = findModel(compareIds[i]);
       if (m) models.push(m); // an id unknown to the model set renders no column
     }
+    // Sort overlay (add-compare-sort-coloring design decision 5): a sorted
+    // copy of the model list — compareIds keeps the manual order, and all
+    // downstream rendering follows the visible (possibly sorted) order.
+    models = sortCompareModels(models);
     var n = models.length;
     compareCount.textContent = n === 1 ? "1 model compared" : n + " models compared";
     compareClearBtn.hidden = n === 0;
@@ -841,6 +1035,14 @@
     var slotAt = preview ? Math.max(0, Math.min(preview.targetIndex, renderModels.length)) : -1;
     var replacing = replaceSlotIndex !== null && replaceSlotIndex < n && !preview;
     if (replaceSlotIndex !== null && !replacing && !preview) replaceSlotIndex = null;
+    // The replacement target resolves by model id (design decision 5):
+    // replaceSlotIndex is a position in the manual order while the visible
+    // order may be sorted — the id hits the column the user clicked.
+    var replaceId = replacing ? compareIds[replaceSlotIndex] : null;
+    if (replacing && !models.some(function (m) { return String(m.id) === replaceId; })) {
+      replacing = false; // the target no longer resolves — exit replacement mode
+      replaceSlotIndex = null;
+    }
 
     // Column entries: model columns, search columns (trailing empty slots and
     // the in-place replacement column) and the drag slot while previewing.
@@ -851,9 +1053,9 @@
       });
       entries.splice(slotAt, 0, { kind: "slot" });
     } else if (replacing) {
-      models.forEach(function (m, i) {
-        entries.push(i === replaceSlotIndex
-          ? { kind: "search", slotKey: "r" + i, replace: true }
+      models.forEach(function (m) {
+        entries.push(String(m.id) === replaceId
+          ? { kind: "search", slotKey: "r" + compareIds.indexOf(replaceId), replace: true }
           : { kind: "model", model: m });
       });
     } else {
@@ -889,17 +1091,26 @@
     colgroup += '<col style="width:' + ADD_COL_WIDTH + 'px">';
     compareColgroup.innerHTML = colgroup;
 
+    // Grip "position N of M" reflects the visible order while a sort is
+    // active (design decision 5) — the manual order otherwise.
+    var visibleIndex = {};
+    models.forEach(function (m, i) { visibleIndex[String(m.id)] = i; });
+
     var headThs = [];
     entries.forEach(function (en) {
       if (en.kind === "model") {
-        headThs.push(compareHeadHtml(en.model, compareIds.indexOf(String(en.model.id)), n));
+        headThs.push(compareHeadHtml(en.model, visibleIndex[String(en.model.id)], n));
       } else if (en.kind === "slot") {
         headThs.push('<th class="compare-drop-slot" scope="col"></th>');
       } else {
         headThs.push(compareSearchHeadHtml(en.slotKey, en.replace));
       }
     });
-    var head = '<th class="compare-corner" scope="col"></th>' + headThs.join("");
+    // The corner cell carries the "Models" name sort (design decision 7),
+    // rendered only with ≥ 2 models compared — below that it stays empty as
+    // before.
+    var corner = n >= 2 ? compareSortHeadHtml("Models", "name") : { attrs: "", inner: "" };
+    var head = '<th class="compare-corner" scope="col"' + corner.attrs + ">" + corner.inner + "</th>" + headThs.join("");
     head +=
       '<th class="compare-add-head" scope="col">' +
         '<button type="button" class="compare-add-btn" data-compare-add aria-label="Add another empty column" title="Add column">+</button>' +
@@ -927,6 +1138,23 @@
       else if (replaceSlotIndex > idx) replaceSlotIndex -= 1;
     }
     compareIds.splice(idx, 1);
+    refreshCompare();
+  }
+
+  // Clicking a row's sort symbol cycles the active row asc → desc → none
+  // (the none state clears the sort); activating a different row replaces
+  // the sort and starts at asc — only one active row at a time
+  // (add-compare-sort-coloring design decision 7). One control carries both
+  // sorting and clearing, so the symbol's click target is the only thing
+  // next to it. Saved through the existing refreshCompare path; Clear all
+  // and the cycle's none state clear the sort (removing a column keeps it).
+  function toggleCompareSort(field) {
+    if (!SORT_FIELDS[field]) return;
+    if (compareSort && compareSort.field === field) {
+      compareSort = compareSort.dir === "asc" ? { field: field, dir: "desc" } : null;
+    } else {
+      compareSort = { field: field, dir: "asc" };
+    }
     refreshCompare();
   }
 
@@ -1163,6 +1391,18 @@
       if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
       dragState.active = true;
       dragRowHeights = measureRowHeights(); // lock the grid height for the drag
+      // Any manual reorder dissolves the sort first (add-compare-sort-coloring
+      // design decision 6): the sort clears at activation — before the first
+      // preview re-render — so computeDropIndex/moveCompareColumn indices stay
+      // in manual-order space. A sub-threshold press never reaches here; a
+      // drag that activates and is then cancelled leaves the sort cleared
+      // (the manual intent already happened) but moves nothing. Row heights
+      // stay valid: sorting moves columns, not rows.
+      if (compareSort) {
+        compareSort = null;
+        saveCompare();
+        renderCompare(); // manual order in the DOM before any index math
+      }
       document.body.classList.add("compare-dragging");
       var model = findModel(dragState.id);
       var name = model ? (String(model.name || "").trim() || String(model.id || "")) : dragState.id;
@@ -1211,6 +1451,14 @@
     if (from === -1) return;
     var to = e.key === "ArrowLeft" ? from - 1 : from + 1;
     if (to < 0 || to >= compareIds.length) return;
+    // Any manual reorder dissolves the sort first (design decision 6): the
+    // move applies in manual-order space via the existing path; focus and
+    // the live-region announcement follow as today. A blocked edge move is
+    // not a reorder, so it never clears the sort.
+    if (compareSort) {
+      compareSort = null;
+      saveCompare();
+    }
     if (moveCompareColumn(id, to)) announceMove(id, to);
   });
 
@@ -1402,6 +1650,11 @@
   compareView.addEventListener("click", function (e) {
     var target = e.target;
     if (!target || typeof target.closest !== "function") return;
+    var sortBtn = target.closest("[data-compare-sort]");
+    if (sortBtn) {
+      toggleCompareSort(sortBtn.getAttribute("data-compare-sort"));
+      return;
+    }
     if (target.closest("[data-compare-add]")) {
       emptyColumns += 1;
       renderCompare();
