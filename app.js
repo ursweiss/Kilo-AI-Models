@@ -29,6 +29,8 @@
 
   var COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
   var INFO_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1.05" fill="currentColor"/></svg>';
+  // Two-column glyph for the per-row compare toggle; filled while added.
+  var COMPARE_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="4.5" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="2.5" width="4.5" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 
   // ---- state --------------------------------------------------------------
 
@@ -374,6 +376,15 @@
       ? '<button type="button" class="icon-btn info-btn" data-tooltip="' + attr(description) + '" aria-label="' + attr(description) + '">' + INFO_ICON + '</button>'
       : "";
 
+    // Per-row compare toggle (models-table delta; design decision 8): adds or
+    // removes the model from the comparison; two states, aria-pressed marks
+    // membership.
+    var inCompare = compareIds.indexOf(id) !== -1;
+    var compareAria = (inCompare ? "Remove " : "Add ") + name + (inCompare ? " from" : " to") + " comparison";
+    var compareBtn = '<button type="button" class="icon-btn compare-btn' + (inCompare ? " compared" : "") +
+      '" data-compare="' + escapeHtml(id) + '" aria-pressed="' + (inCompare ? "true" : "false") +
+      '" title="' + attr(compareAria) + '" aria-label="' + attr(compareAria) + '">' + COMPARE_ICON + '</button>';
+
     var extraBtn = "";
     if (extra.length) {
       var extraRows = extraTooltipRows(extra);
@@ -417,6 +428,7 @@
         '<span class="model-name">' + escapeHtml(name) + '</span>' +
         '<span class="name-actions">' +
           '<button type="button" class="icon-btn copy-btn" data-copy="' + escapeHtml(id) + '" title="Copy model id" aria-label="Copy model id: ' + escapeHtml(id) + '">' + COPY_ICON + '</button>' +
+          compareBtn +
           infoBtn +
         '</span>' +
       '</div>' + idLine + '</td>' +
@@ -588,18 +600,131 @@
   function clearCompare() {
     compareIds = [];
     emptyColumns = COMPARE_EMPTY_DEFAULT;
-    renderCompare();
-    render(); // keep the list view's compare-toggle states in sync (task 2.1)
+    refreshCompare();
   }
 
-  // Renders the grid scaffold: sticky corner cell, one header cell per column
-  // (model columns in task 2.2; empty columns carry a search field on top),
-  // the trailing + column, the toolbar count and Clear all (design decisions
-  // 2–3). Field rows appear once model columns exist.
+  function findModel(id) {
+    for (var i = 0; i < MODELS.length; i++) {
+      if (String(MODELS[i].id) === id) return MODELS[i];
+    }
+    return null;
+  }
+
+  function findExtra(model, key) {
+    var extra = extraPricing(model);
+    for (var i = 0; i < extra.length; i++) {
+      if (extra[i].key === key) return extra[i];
+    }
+    return null;
+  }
+
+  // Extra-pricing cell: list-view formatting (design decision 7) — discount
+  // as a percentage, everything else through priceLineHtml (dynamic chip,
+  // $x/M); missing → muted "—".
+  function extraCellHtml(item) {
+    if (!item) return '<span class="muted">—</span>';
+    if (item.key === "discount") {
+      var d = numOrNull(item.raw);
+      return d === null ? escapeHtml(item.raw) : escapeHtml(d + "%");
+    }
+    return priceLineHtml(item.raw);
+  }
+
+  // Union of the compared models' extra-pricing keys, alphabetical by label
+  // (the same order as the list view's +N tooltip); a zero discount never
+  // enters extraPricing, so it neither creates nor fills a row.
+  function compareExtraKeys(models) {
+    var keys = [];
+    models.forEach(function (m) {
+      extraPricing(m).forEach(function (item) {
+        if (keys.indexOf(item.key) === -1) keys.push(item.key);
+      });
+    });
+    keys.sort(function (a, b) {
+      return extraLabel(a).localeCompare(extraLabel(b), "en", { sensitivity: "base" });
+    });
+    return keys;
+  }
+
+  function compareHeadHtml(model) {
+    var id = String(model.id || "");
+    var name = String(model.name || "").trim() || id;
+    var isFree = model.isFree === true;
+    var aria = "Remove " + name + " from comparison";
+    return '<th scope="col" class="compare-model-head">' +
+      '<div class="compare-head-line">' +
+        '<span class="free-dot ' + (isFree ? "free" : "paid") + '" title="' + (isFree ? "Free model" : "Paid model") + '">$</span>' +
+        '<span class="compare-head-names">' +
+          '<span class="model-name">' + escapeHtml(name) + '</span>' +
+          '<span class="model-id">' + escapeHtml(id) + '</span>' +
+        '</span>' +
+        '<button type="button" class="icon-btn compare-remove-btn" data-compare-remove="' + escapeHtml(id) + '" title="' + attr(aria) + '" aria-label="' + attr(aria) + '">&#215;</button>' +
+      '</div>' +
+    '</th>';
+  }
+
+  function compareRowHtml(label, cellHtml, models) {
+    var cells = "";
+    for (var i = 0; i < models.length; i++) {
+      cells += "<td>" + cellHtml(models[i]) + "</td>";
+    }
+    return '<tr><th scope="row">' + escapeHtml(label) + "</th>" + cells + "</tr>";
+  }
+
+  // Field rows top→bottom (design decision 7): Description, Input, Output,
+  // conditional extra-pricing rows, Context, input/output modalities, Created,
+  // Expires. Every API string passes through escapeHtml/attr.
+  function compareBodyHtml(models) {
+    var html = compareRowHtml("Description", function (m) {
+      var d = String(m.description || "").trim();
+      return d ? escapeHtml(d) : '<span class="muted">—</span>';
+    }, models);
+    html += compareRowHtml("Input", function (m) {
+      return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.prompt : null);
+    }, models);
+    html += compareRowHtml("Output", function (m) {
+      return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.completion : null);
+    }, models);
+    compareExtraKeys(models).forEach(function (key) {
+      html += compareRowHtml(extraLabel(key), function (m) {
+        return extraCellHtml(findExtra(m, key));
+      }, models);
+    });
+    html += compareRowHtml("Context", function (m) {
+      var c = numOrNull(m.context_length);
+      return c === null ? '<span class="muted">—</span>' : escapeHtml(formatContext(c));
+    }, models);
+    html += compareRowHtml("Input modality", function (m) {
+      return badgesHtml(modList(m, "input_modalities"));
+    }, models);
+    html += compareRowHtml("Output modality", function (m) {
+      return badgesHtml(modList(m, "output_modalities"));
+    }, models);
+    html += compareRowHtml("Created", function (m) {
+      var c = createdNum(m);
+      return c === null ? '<span class="muted">unknown</span>' : escapeHtml(formatDate(c) || "unknown");
+    }, models);
+    html += compareRowHtml("Expires", function (m) {
+      var e = expiresStr(m);
+      if (e === null) return '<span class="muted">—</span>';
+      return escapeHtml(e) + ' <span class="badge badge-danger" title="Model is deprecated — expires ' + escapeHtml(e) + '">Deprecated</span>';
+    }, models);
+    return html;
+  }
+
+  // Renders the grid: sticky corner cell, one header per model column (name,
+  // free/paid dot, id, ×) and per empty column (search field on top), the
+  // trailing + column, the field rows and the toolbar count / Clear all
+  // (design decisions 2–3 and 7).
   function renderCompare() {
     hideTooltip();
 
-    var n = compareIds.length;
+    var models = [];
+    for (var i = 0; i < compareIds.length; i++) {
+      var m = findModel(compareIds[i]);
+      if (m) models.push(m); // an id unknown to the model set renders no column
+    }
+    var n = models.length;
     compareCount.textContent = n === 1 ? "1 model compared" : n + " models compared";
     compareClearBtn.hidden = n === 0;
 
@@ -625,6 +750,9 @@
     compareColgroup.innerHTML = colgroup;
 
     var head = '<th class="compare-corner" scope="col"></th>';
+    models.forEach(function (m) {
+      head += compareHeadHtml(m);
+    });
     for (var e = 0; e < emptyColumns; e++) {
       head +=
         '<th class="compare-empty-head" scope="col">' +
@@ -639,7 +767,28 @@
       '</th>';
     compareHeadRow.innerHTML = head;
 
-    compareBody.innerHTML = "";
+    compareBody.innerHTML = n > 0 ? compareBodyHtml(models) : "";
+  }
+
+  function toggleCompare(id) {
+    var idx = compareIds.indexOf(id);
+    if (idx === -1) compareIds.push(id);
+    else compareIds.splice(idx, 1);
+    refreshCompare();
+  }
+
+  function removeCompare(id) {
+    var idx = compareIds.indexOf(id);
+    if (idx === -1) return;
+    compareIds.splice(idx, 1);
+    refreshCompare();
+  }
+
+  // Every compare mutation refreshes both views through the established
+  // re-render pattern; persistence lands in task 3.2.
+  function refreshCompare() {
+    renderCompare();
+    render();
   }
 
   // ---- tooltip --------------------------------------------------------------
@@ -758,6 +907,10 @@
       copyText(copyBtn.getAttribute("data-copy"), copyBtn);
       return;
     }
+    var compareToggle = target.closest("[data-compare]");
+    if (compareToggle) {
+      toggleCompare(compareToggle.getAttribute("data-compare"));
+    }
   });
 
   // ---- interactions ---------------------------------------------------------
@@ -829,6 +982,11 @@
     if (target.closest("[data-compare-add]")) {
       emptyColumns += 1;
       renderCompare();
+      return;
+    }
+    var removeBtn = target.closest("[data-compare-remove]");
+    if (removeBtn) {
+      removeCompare(removeBtn.getAttribute("data-compare-remove"));
     }
   });
 

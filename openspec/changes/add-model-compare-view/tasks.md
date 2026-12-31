@@ -58,7 +58,7 @@ may get their own fresh session per the restart rule.
 
 ## 2. Model columns and the list-view add path
 
-- [ ] 2.1 Add the per-row compare toggle to the list view (models-table
+- [x] 2.1 Add the per-row compare toggle to the list view (models-table
   delta; design decision 8): a third icon button in each row's
   `.name-actions` beside the copy icon (`data-compare="<id>"`, delegated
   click handler next to `[data-copy]`), two states — added/removed — with
@@ -75,7 +75,7 @@ may get their own fresh session per the restart rule.
   list-view behavior is unchanged (existing checklist items still pass);
   console clean.
 
-- [ ] 2.2 Render model columns with full row content (design decision 7):
+- [x] 2.2 Render model columns with full row content (design decision 7):
   from `compareIds`, each model becomes a column whose sticky header shows
   the name, free/paid dot and id; field rows top→bottom — Description
   (full inline text, wrapped cell, "—" when missing), Input and Output
@@ -96,7 +96,7 @@ may get their own fresh session per the restart rule.
   column staying aligned; hostile/long names render escaped; the list
   view's combined IN/OUT + "+N" tooltip is unchanged; console clean.
 
-- [ ] 2.3 Wire header `×` removal and the toolbar count: `×` in a model
+- [x] 2.3 Wire header `×` removal and the toolbar count: `×` in a model
   header removes that column (save + re-render both views); the toolbar
   count reflects the current number of model columns; Clear all (from 1.2)
   now removes real columns.

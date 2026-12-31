@@ -729,6 +729,52 @@ button.chip:focus-visible {
   outline-offset: 1px;
 }
 
+/* Model column header: free/paid dot + name/id + × control. */
+
+.compare-head-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.compare-head-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.compare-head-names .model-name {
+  display: block;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.compare-remove-btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Added state of the list-view compare toggle (design decision 8 — follows
+   the .icon-btn.copied feedback pattern): accent-filled symbol, kept fully
+   opaque so membership stays visible without hovering. */
+
+.icon-btn.compared {
+  color: var(--accent);
+  background: var(--chip-bg);
+  border-color: var(--chip-border);
+}
+
+.icon-btn.compared svg rect { fill: currentColor; }
+
+.name-actions:has(> .compared) { opacity: 1; }
+
+/* Long descriptions and hostile/long names wrap instead of blowing the
+   column cap. */
+
+.compare-table td { overflow-wrap: anywhere; }
+
 /* ---- tooltip ---- */
 
 .tooltip {
