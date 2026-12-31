@@ -71,16 +71,23 @@ with `error`, `detail` and `hint` fields.
 
 ### Requirement: Method policy
 
-`serve.py` SHALL answer every request method other than GET/HEAD with 405 and
-the JSON body `{"error":"method not allowed"}` plus an `Allow: GET, HEAD`
-header, on any path. `HEAD` on a static path SHALL return headers with
-`Content-Length` and no body; `HEAD` on `/api/v1/models` SHALL return 405.
+`serve.py` SHALL answer POST, PUT, DELETE, PATCH and OPTIONS — on any path —
+with 405 and the JSON body `{"error":"method not allowed"}` plus an
+`Allow: GET, HEAD` header; other verbs without a handler (e.g. TRACE) get the
+standard HTTP handler's 501 response. `HEAD` on a static path SHALL return
+headers with `Content-Length` and no body; `HEAD` on `/api/v1/models` SHALL
+return 405.
 
 #### Scenario: POST refused
 
 - **WHEN** a client sends POST (or PUT/DELETE/PATCH/OPTIONS) to any path,
   including `/api/v1/models`
 - **THEN** the server answers 405 with the JSON error and `Allow: GET, HEAD`
+
+#### Scenario: Unsupported verb
+
+- **WHEN** a client sends a verb with no handler (e.g. TRACE)
+- **THEN** the standard HTTP handler's 501 response is returned
 
 #### Scenario: HEAD on a static path
 

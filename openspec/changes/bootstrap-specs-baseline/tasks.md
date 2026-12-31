@@ -44,7 +44,7 @@ maintainer's approval (docs/development.md step 3).
 
 ## 2. Cross-check `dev-server` and `container`
 
-- [ ] 2.1 Cross-check the `dev-server` requirements in
+- [x] 2.1 Cross-check the `dev-server` requirements in
   `specs/dev-server/spec.md` against `serve.py` and the running server.
   Verify (Tier 2): with `python3 serve.py` running — static 200 with the
   right content types; 404 for a missing static and for a traversal path
@@ -61,7 +61,7 @@ maintainer's approval (docs/development.md step 3).
   body. Upstream HTTP-error forwarding and gzip decoding: verify by code
   reading against the requirement (no controllable upstream in the
   checklist). Discrepancies: fix in the delta file (code wins) or record.
-- [ ] 2.2 Cross-check the `container` requirements in
+- [x] 2.2 Cross-check the `container` requirements in
   `specs/container/spec.md` against `Dockerfile` and `docker-compose.yaml`
   with a live build. Verify (Tier 2): `docker compose up --build` serves
   the app on `http://127.0.0.1:8765` with the same `/api/v1/models` proxy
