@@ -217,7 +217,7 @@ may get their own fresh session per the restart rule.
 
 ## 5. Integration verification
 
-- [ ] 5.1 Run the complete verification suite: the **full** AGENTS.md
+- [x] 5.1 Run the complete verification suite: the **full** AGENTS.md
   manual validation checklist — every existing item plus every new
   Compare-view item added by phases 1–4 — against `python3 serve.py` at
   `http://127.0.0.1:8765` (the contract's "how to know it is done" list:
@@ -234,7 +234,7 @@ may get their own fresh session per the restart rule.
   Any failure is fixed here or reported at the gate — never widened into
   new scope.
 
-- [ ] 5.2 Run `openspec validate add-model-compare-view` (and `--strict`)
+- [x] 5.2 Run `openspec validate add-model-compare-view` (and `--strict`)
   and fix every error and warning (scenario hashtag levels, requirement
   description lengths, missing WHEN/THEN).
   Verify: both commands exit 0 with no warnings.
