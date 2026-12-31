@@ -60,10 +60,11 @@ dynamic `-1` price) SHALL never be marked.
 
 With at least two models compared, each colored row's header plus the grid
 header (corner cell labeled "Models", sorting by name) SHALL carry a
-right-aligned sort symbol; clicking toggles the direction, and only one row
-is sortable at a time. Ascending SHALL put green (best) first, descending
-red (worst) first; ties break by model name ascending. The sort reorders the
-visible columns only — the stored column order remains the manual order.
+right-aligned sort symbol; clicking the active row's symbol cycles it
+through ascending → descending → none, and only one row is sortable at a
+time. Ascending SHALL put green (best) first, descending red (worst) first;
+ties break by model name ascending. The sort reorders the visible columns
+only — the stored column order remains the manual order.
 
 #### Scenario: Sortable rows
 
@@ -79,11 +80,12 @@ visible columns only — the stored column order remains the manual order.
 - **THEN** the columns reorder by model name, ascending putting the
   alphabetically first name first
 
-#### Scenario: Direction toggle
+#### Scenario: Direction cycle
 
 - **WHEN** the user clicks the active row's sort symbol again
-- **THEN** the direction toggles between ascending and descending and the
-  columns re-sort accordingly
+- **THEN** the row cycles ascending → descending → none: the columns
+  re-sort ascending, then descending, and the third click returns them to
+  the stored manual order
 
 #### Scenario: Single active sort
 
@@ -133,15 +135,17 @@ visible columns only — the stored column order remains the manual order.
 
 ### Requirement: Sort controls and lifecycle
 
-A clear-sort symbol SHALL clear the active sort. Clearing the comparison
-(Clear all) SHALL clear the sort. A manual reorder — dragging a grip, or
-moving a focused column with the arrow keys — while a sort is active SHALL
-clear the sort and reorder manually. Selecting a model while a sort is
-active SHALL re-apply the sort as soon as the model joins the comparison.
+Cycling the active row's sort symbol to its none state SHALL clear the
+sort. Clearing the comparison (Clear all) SHALL clear the sort. A manual
+reorder — dragging a grip, or moving a focused column with the arrow keys —
+while a sort is active SHALL clear the sort and reorder manually. Selecting
+a model while a sort is active SHALL re-apply the sort as soon as the model
+joins the comparison.
 
-#### Scenario: Clear-sort symbol
+#### Scenario: Cycling to none clears the sort
 
-- **WHEN** a sort is active and the user activates the clear-sort symbol
+- **WHEN** a sort is active and the user clicks the active row's sort
+  symbol until it reaches its none state
 - **THEN** the sort clears, the columns return to the stored manual order
   and no row shows an active direction
 

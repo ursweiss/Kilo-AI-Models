@@ -55,37 +55,39 @@ clean; AGENTS.md checklist items landed.
   — valid sort restored on reload, unknown field / bad dir / wrong shape →
   unsorted with columns intact, corrupt whole value → empty comparison, no
   crash.
-- [x] 2.2 Render the sort controls in `app.js` + `styles.css`: right-aligned
+- [ ] 2.2 Render the sort controls in `app.js` + `styles.css`: right-aligned
   sort symbol button on every colored row header plus the corner cell
   (labeled "Models", sorts by name); `aria-sort` on the `<th>`, descriptive
   `aria-label`/`title` on the button, `aria-hidden` glyph (list-view
-  pattern); click toggles asc ↔ desc; activating another row clears the
-  previous sort; a clear-sort (×) button appears next to the active row's
-  symbol; all symbols render only with ≥ 2 models. Verify: `node --check
+  pattern); the neutral state shows a visible up/down glyph (⇅) and the
+  active row ▲/▼; click cycles the active row asc → desc → none (none
+  clears the sort); activating another row replaces the sort starting at
+  asc; all symbols render only with ≥ 2 models. Verify: `node --check
   app.js`; manual — every sortable row shows a symbol, Description/modality
-  rows never do, direction toggles, single active sort, clear-sort returns
-  to the manual order, keyboard (Tab + Enter/Space) operates the buttons.
-- [x] 2.3 Apply the sort overlay in `renderCompare` (design 5): sorted copy
+  rows never do, direction cycles and none returns to the manual order,
+  single active sort, keyboard (Tab + Enter/Space) operates the buttons.
+- [ ] 2.3 Apply the sort overlay in `renderCompare` (design 5): sorted copy
   of the model list, never touching `compareIds`; gate on ≥ 2 models and on
   the sort's row rendering (a saved extra-pricing sort whose row is absent
   keeps state but has no visible effect); resolve the replace-in-place
   target by model id so name-click replacement hits the clicked column while
   sorted; grip "position N of M" labels and the live region announce visible
   positions while sorted; Clear all (`clearCompare`) sets `sort = null`;
-  adding a model re-applies the sort via the existing `refreshCompare` path.
-  Verify: `node --check app.js`; manual — sorting per row with direction
-  toggle, name tie-break ascending, undefined last when ascending / first
-  when descending, "Models" header sorts A→Z, stored manual order survives
-  in `kilo-models-compare:v1` while sorted, reload restores the sort, Clear
-  all clears it, selecting a model from autocomplete or the list toggle
-  re-sorts immediately, replace-in-place still targets the clicked column,
-  `file://` still works, console clean.
-- [x] 2.4 Add the AGENTS.md manual-checklist items for sorting: sorting per
-  row with direction toggle, single active sort, name tie-break, undefined
-  placement per the green/red rule, "Models" header sort, clear-sort symbol,
-  sort cleared by Clear all, re-sort on model add, persistence across reloads
-  incl. corrupt-value fallback, features off at 0/1 models. Verify: items
-  present in AGENTS.md and mapped to spec scenarios.
+  adding a model re-applies the sort via the existing `refreshCompare`
+  path. Verify: `node --check app.js`; manual — sorting per row with the
+  direction cycle (asc → desc → none), name tie-break ascending, undefined
+  last when ascending / first when descending, "Models" header sorts A→Z,
+  stored manual order survives in `kilo-models-compare:v1` while sorted,
+  reload restores the sort, Clear all clears it, selecting a model from
+  autocomplete or the list toggle re-sorts immediately, replace-in-place
+  still targets the clicked column, `file://` still works, console clean.
+- [ ] 2.4 Add the AGENTS.md manual-checklist items for sorting: sorting per
+  row with the asc → desc → none cycle, single active sort, name tie-break,
+  undefined placement per the green/red rule, "Models" header sort, none
+  clearing the sort, sort cleared by Clear all, re-sort on model add,
+  persistence across reloads incl. corrupt-value fallback, features off at
+  0/1 models. Verify: items present in AGENTS.md and mapped to spec
+  scenarios.
 
 Verify: `node --check app.js`; the manual items above; localStorage
 inspection confirms the `{ids, view, sort}` shape and the corrupt-sort

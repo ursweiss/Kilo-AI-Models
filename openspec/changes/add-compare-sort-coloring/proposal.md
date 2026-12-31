@@ -22,7 +22,8 @@ is the contract this change implements exactly).
 - **Row sorting** (only with ≥ 2 models compared): each sortable row header
   (the colored rows plus the header row, whose corner cell is labeled
   "Models" and sorts by model name) carries a right-aligned sort symbol;
-  clicking toggles direction; only one row is sortable at a time.
+  clicking the active row cycles it ascending → descending → none (none
+  clears the sort); only one row is sortable at a time.
   Ascending = green (best) first, descending = red (worst) first; undefined
   values follow the green/red rule per direction; ties break by model name
   ascending.
@@ -31,9 +32,10 @@ is the contract this change implements exactly).
   `ids`) keeps the manual order; a new sort field `{field, dir}` is added to
   the same key (no new key), validated on load, corrupt/unknown values
   degrade to unsorted.
-- **Interactions**: a clear-sort symbol clears the active sort; dragging a
-  grip while a sort is active clears the sort and reorders manually; Clear
-  all clears the sort; adding a model while a sort is active re-applies the
+- **Interactions**: clicking the active row's sort symbol cycles it
+  ascending → descending → none (none clears the sort); dragging a grip
+  while a sort is active clears the sort and reorders manually; Clear all
+  clears the sort; adding a model while a sort is active re-applies the
   sort as soon as the model is selected.
 - At 0 or 1 models compared: no coloring, no sort symbols — current behavior.
 - Spec/docs updates in the same behavior change: `model-comparison` spec
@@ -53,8 +55,8 @@ loads as today (unsorted).
 ### Modified Capabilities
 
 - `model-comparison`: new requirements for min/max value marking and row
-  sorting (including the "Models" name sort and the clear-sort control), and
-  the persistence requirement extended with the sort field in
+  sorting (including the "Models" name sort and the sort-direction cycle),
+  and the persistence requirement extended with the sort field in
   `kilo-models-compare:v1` (validated, corrupt → unsorted). The column
   reordering, empty-column, replace, autocomplete and removal requirements
   are unchanged except for the drag-clears-sort and Clear-all-clears-sort

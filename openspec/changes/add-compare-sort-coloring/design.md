@@ -183,7 +183,7 @@ manual order" invariant mid-gesture.
 **This decision touches the existing drag code and is flagged risky in
 tasks.md** — it may get its own fresh session.
 
-### 7. Sort controls — symbols, toggle, clear-sort, lifecycle
+### 7. Sort controls — symbols, cycle, lifecycle
 
 - Each sortable row header (`<th scope="row">`) and the corner cell get a
   `<button type="button" class="compare-sort-btn" data-compare-sort="<field>">`
@@ -196,13 +196,16 @@ tasks.md** — it may get its own fresh session.
   keyboard-operable (Tab + Enter/Space). No new ARIA or DOM API is
   introduced — the same `aria-sort` + indicator pattern the list view uses
   since the sort feature shipped.
-- Clicking the button toggles `dir` (asc ↔ desc) for that field; activating
-  a **different** row's button replaces the sort (only one active row at a
-  time — the previous symbol returns to its neutral state).
-- While a sort is active, a separate small **clear-sort button** (×,
-  `data-compare-sort-clear`, aria-label "Clear sort") renders next to the
-  active row's symbol; activating it sets `sort = null` and re-renders in
-  manual order.
+- The neutral state renders a visible up/down glyph (⇅) so every sortable
+  row carries a symbol; the active row's glyph is ▲/▼ per direction
+  (maintainer review, 2026-12-31).
+- Clicking the button **cycles the active row** through `asc → desc →
+  none` (maintainer decision, 2026-12-31, replacing the earlier
+  direction-toggle + separate clear-sort ×); activating a **different**
+  row's button replaces the sort and starts at `asc` (only one active row
+  at a time — the previous symbol returns to its neutral state). `none`
+  sets `sort = null`: one control carries both sorting and clearing, and
+  the symbol's click target never moves beside a second button.
 - **Clear all** (`clearCompare`) sets `sort = null` alongside emptying
   `compareIds`.
 - **Adding a model** (autocomplete selection or list-view toggle) needs no
@@ -214,8 +217,11 @@ tasks.md** — it may get its own fresh session.
 - The sort is saved on every change through the existing `saveCompare` call
   path (`refreshCompare`), so persistence needs no new save site.
 
-*Alternative rejected:* cycling the symbol asc → desc → none — the contract
-fixes the symbol to a direction toggle and gives clearing its own symbol.
+*Alternative rejected:* a separate clear-sort × button beside the active
+row's symbol — implemented first, then removed at maintainer review
+(2026-12-31): its placement next to the symbol made the second click of a
+direction toggle land on the × and clear the sort, and one control doing
+both jobs is simpler.
 
 ### 8. ADR impact — none
 
