@@ -1006,8 +1006,13 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
 .compare-sort-indicator {
   min-width: 12px;
   font-size: 9px;
-  color: var(--accent);
+  color: inherit; /* follows the button: muted at rest, accent when active/hover */
 }
+
+/* Neutral state: a visible up/down glyph, so every sortable row shows its
+   symbol (spec: each sortable row SHALL carry one); the direction glyphs
+   replace it on the active row only. */
+.compare-sort-indicator::after { content: "⇅"; }
 
 .compare-table th[aria-sort="ascending"] .compare-sort-indicator::after { content: "▲"; }
 .compare-table th[aria-sort="descending"] .compare-sort-indicator::after { content: "▼"; }
