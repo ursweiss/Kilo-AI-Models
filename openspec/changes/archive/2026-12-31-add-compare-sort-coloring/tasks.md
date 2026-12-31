@@ -128,16 +128,16 @@ full existing drag-reorder checklist items still pass verbatim.
 Integration checks only — every phase above landed its own docs and
 verification.
 
-- [ ] 4.1 Run the syntax checks and the container smoke test: `node --check
+- [x] 4.1 Run the syntax checks and the container smoke test: `node --check
   app.js`, `python3 -m py_compile serve.py`, `docker compose up --build`
   serving the app on http://127.0.0.1:8765 with the proxy. Verify: all three
   pass; the compare view with sorting + coloring works through the container.
-- [ ] 4.2 Re-run the full AGENTS.md manual validation checklist (existing
+- [x] 4.2 Re-run the full AGENTS.md manual validation checklist (existing
   items + all new ones from phases 1–3), including `file://` mode and a
   clean console. Verify: every item passes.
-- [ ] 4.3 Run `openspec validate add-compare-sort-coloring`. Verify: it
+- [x] 4.3 Run `openspec validate add-compare-sort-coloring`. Verify: it
   passes without errors.
-- [ ] 4.4 Archive the change on the branch with `openspec-archive-change`:
+- [x] 4.4 Archive the change on the branch with `openspec-archive-change`:
   the `model-comparison` spec deltas merge into
   `openspec/specs/model-comparison/spec.md` (spec-drift rule — specs record
   the shipped behavior), the change moves to `openspec/changes/archive/`.
