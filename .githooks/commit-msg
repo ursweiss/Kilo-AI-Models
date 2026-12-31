@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Commit-msg hook — enforces Conventional Commits. Pure bash: no toolchain
+# required (project-specific linting may be added below, guarded by tool
+# availability).
+#
+# Blocks (fails the commit):
+#   - messages that are not `<type>(<optional scope>)!: <subject>`
+#     (types: feat, fix, docs, style, refactor, perf, test, build, ci,
+#      chore, revert — same list as AGENTS.md "Conventions")
+#   - subjects longer than 100 characters
+#
+# Git-generated messages (merge/revert/fixup/squash) are skipped.
+#
+# Usage: commit-msg <message-file>   (run by git)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+msg_file="${1:-}"
+if [ -z "$msg_file" ]; then
+  echo "[commit-msg] ✗ no message file given (git calls: commit-msg <file>)"
+  exit 1
+fi
+
+# Effective subject: first non-empty, non-comment line (git strips comments
+# with --cleanup, but hooks also run for manually invoked commits).
+subject=$(grep -v '^#' "$msg_file" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e '/^$/d' | head -n 1 || true)
+
+if [ -z "$subject" ]; then
+  echo "[commit-msg] ✗ empty commit message — use <type>(<scope>): <subject>"
+  exit 1
+fi
+
+# Git-generated messages are skipped (same spirit as commitlint's ignores).
+case "$subject" in
+  "Merge "*|"Revert "*|"fixup! "*|"fixup!("*|"squash! "*|"squash!("*)
+    exit 0
+    ;;
+esac
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+
+if ! [[ "$subject" =~ ^(${types})(\([a-z0-9._/-]+\))?(!)?:[[:space:]]+[^[:space:]].*$ ]]; then
+  echo "[commit-msg] ✗ not a Conventional Commit: $subject"
+  echo "[commit-msg]   expected: <type>(<optional scope>): <subject>"
+  echo "[commit-msg]   types:    feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert"
+  echo "[commit-msg]   see AGENTS.md → Conventions"
+  exit 1
+fi
+
+if [ "${#subject}" -gt 100 ]; then
+  echo "[commit-msg] ✗ subject longer than 100 characters (${#subject}): $subject"
+  exit 1
+fi
+
+echo "[commit-msg] ✓ conventional commit"
+exit 0

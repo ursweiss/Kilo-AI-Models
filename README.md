@@ -66,3 +66,7 @@ In the image, `HOST` defaults to `0.0.0.0` so the port can be published and
   every page load.
 - The container runs as a non-root user and includes a `HEALTHCHECK`; see
   `Dockerfile`.
+
+## License
+
+GPL-3.0 — see [LICENSE](LICENSE).
