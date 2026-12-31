@@ -132,7 +132,11 @@
   var compareStored = loadCompareState();
   var compareIds = compareStored.ids;
   var compareSort = compareStored.sort || null;
-  var emptyColumns = COMPARE_EMPTY_DEFAULT;
+  // The empty search column is shown only when no model is compared: the
+  // restored count is derived from the persisted ids at boot
+  // (fix-compare-reload-empty-column design decision 1) — a pure function
+  // of the ids, never persisted itself.
+  var emptyColumns = compareStored.ids.length === 0 ? COMPARE_EMPTY_DEFAULT : 0;
   var activeView = compareStored.view;
 
   function saveState() {
@@ -1158,9 +1162,21 @@
     refreshCompare();
   }
 
+  // The empty search column is shown only when no model is compared: an
+  // empty comparison never renders without its add affordance
+  // (fix-compare-reload-empty-column design decision 2). "Ensure at least
+  // one", not "set exactly one" — session-added + columns survive the last
+  // model's removal, matching the removeEmptyColumn lone-column guard.
+  function ensureEmptyColumn() {
+    if (compareIds.length === 0 && emptyColumns === 0) {
+      emptyColumns = COMPARE_EMPTY_DEFAULT;
+    }
+  }
+
   // Every compareIds mutation saves and refreshes both views through the
   // established re-render pattern.
   function refreshCompare() {
+    ensureEmptyColumn();
     saveCompare();
     renderCompare();
     render();
@@ -1820,6 +1836,11 @@
       FETCHED_AT = Date.now();
       VIA = result.via;
       filterCompareIds();
+      // Ghost-drop is the one compareIds mutation that bypasses
+      // refreshCompare: when every saved id is unknown to the loaded model
+      // set the comparison empties here, so the invariant is re-checked on
+      // the loaded state (fix-compare-reload-empty-column design decision 2).
+      ensureEmptyColumn();
       render();
       if (activeView === "compare") renderCompare();
     }).catch(function (err) {

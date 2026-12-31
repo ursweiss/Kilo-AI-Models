@@ -18,7 +18,7 @@ and the plan is approved).
 
 ## 1. Implement the fix and land its docs — one commit
 
-- [ ] 1.1 Derive the initial empty-column count at boot (design decision 1):
+- [x] 1.1 Derive the initial empty-column count at boot (design decision 1):
   replace `var emptyColumns = COMPARE_EMPTY_DEFAULT;` (app.js line ~135) with
   `var emptyColumns = compareStored.ids.length === 0 ? COMPARE_EMPTY_DEFAULT : 0;`
   — the restored empty-column state becomes a pure function of the persisted
@@ -27,7 +27,7 @@ and the plan is approved).
   ≥ 1 model compared (no empty column) a reload shows no search column and
   models/order/sort are intact; with an empty comparison (fresh, or after
   Clear all) a reload shows exactly one empty search column.
-- [ ] 1.2 Add the `ensureEmptyColumn()` helper and its two call sites (design
+- [x] 1.2 Add the `ensureEmptyColumn()` helper and its two call sites (design
   decision 2): the helper restores `COMPARE_EMPTY_DEFAULT` when
   `compareIds.length === 0 && emptyColumns === 0`; call it inside
   `refreshCompare()` before rendering (covers `removeCompare` — the header
@@ -42,7 +42,7 @@ and the plan is approved).
   via the toggle while an empty column is shown leaves it untouched; with all
   saved ids unknown to the loaded model set, the loaded empty comparison shows
   exactly one empty search column.
-- [ ] 1.3 Reword the AGENTS.md "Compare grid scaffold" manual-checklist item
+- [x] 1.3 Reword the AGENTS.md "Compare grid scaffold" manual-checklist item
   (design decision 6): it describes the old always-show behavior — reword it
   to the new rule (the empty search column is restored only when no model is
   compared; removing the last model column shows the one empty search column;
