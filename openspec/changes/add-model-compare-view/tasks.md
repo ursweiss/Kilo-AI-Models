@@ -107,7 +107,7 @@ may get their own fresh session per the restart rule.
 
 ## 3. Autocomplete and persistence
 
-- [ ] 3.1 Implement the autocomplete search field per empty column (design
+- [x] 3.1 Implement the autocomplete search field per empty column (design
   decision 5): ARIA combobox pattern — input `role="combobox"` with
   `aria-expanded`/`aria-controls`/`aria-activedescendant`, popup
   `role="listbox"` (max-height + scroll), items `role="option"`; opens on
@@ -124,7 +124,7 @@ may get their own fresh session per the restart rule.
   position preserved); Arrow keys + Enter add via keyboard; Escape closes
   the popup without adding; clicking away closes it; console clean.
 
-- [ ] 3.2 Land comparison persistence under `kilo-models-compare:v1`
+- [x] 3.2 Land comparison persistence under `kilo-models-compare:v1`
   (design decision 6): `loadCompareState`/`saveCompare` mirroring the
   table key's guards (try/catch, object/shape validation, string-only ids,
   duplicates collapsed first-wins); after `MODELS` loads, saved ids are
@@ -140,6 +140,21 @@ may get their own fresh session per the restart rule.
   wrong-shape stored value → empty comparison, no crash; localStorage
   blocked → the app still works; `kilo-models-table:v1`'s value and shape
   are untouched by any compare operation; console clean.
+
+- [x] 3.3 Rework per the maintainer's 2026-12-31 gate review (spec delta,
+  design decisions 1/2/6 and the proposal updated with the same change): fix
+  the clipped autocomplete popup (the compare wrapper becomes full height so
+  the absolutely-positioned popup is never cut and the wrapper never grows a
+  scrollbar for it); persist the active view across reloads under
+  `kilo-models-compare:v1` (`{ids, view}`); give the column boxes a minimal
+  height while no model is selected; make an empty column's box the same
+  height as the model columns' boxes (rowspan body cell).
+  Verify (Tier 2): opening Compare with no model selected and typing shows
+  the full suggestion popup unclipped, with no stray scrollbar; reloading
+  while Compare is active returns to Compare, and while Models is active
+  returns to Models; with no model selected the boxes carry a minimal height;
+  with models selected an empty column's box matches the model columns' box
+  height; console clean.
 
 ## 4. Column reordering
 

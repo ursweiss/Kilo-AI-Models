@@ -15,7 +15,8 @@ The app SHALL offer a **Models** / **Compare** page switcher at the top right
 of the header (same height as the header), styled like the release-date
 filter buttons, with `aria-pressed` marking the active button. Switching
 SHALL happen in-app within the single page — instant, with no refetch of the
-model list — and SHALL keep the `file://` path intact.
+model list — and SHALL keep the `file://` path intact. The active view SHALL
+persist across reloads (maintainer gate decision, 2026-12-31).
 
 #### Scenario: Active button state
 
@@ -41,6 +42,12 @@ model list — and SHALL keep the `file://` path intact.
 - **WHEN** the page is opened via `file://`
 - **THEN** view switching still works without a server (the Compare view
   renders from the same in-memory model set)
+
+#### Scenario: Active view persists across reloads
+
+- **WHEN** the page reloads while a view is active
+- **THEN** the same view is active again from page load (the active view is
+  stored in `kilo-models-compare:v1`, try/catch-guarded)
 
 ### Requirement: Aligned comparison grid
 

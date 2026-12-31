@@ -3,6 +3,7 @@
   "use strict";
 
   var STORAGE_KEY = "kilo-models-table:v1";
+  var COMPARE_KEY = "kilo-models-compare:v1";
   var DIRECT_URL = "https://ai-gateway.kilo.ai/api/v1/models";
   var PROXY_URL = "./api/v1/models";
   var KNOWN_FIELDS = ["name", "pricing", "context", "input", "output", "created", "expires"];
@@ -53,6 +54,30 @@
   }
 
   var state = loadState();
+
+  // Compare persistence (design decision 6): {"ids":[ … ], "view": …} —
+  // column order plus the active view; same guards as the table key —
+  // try/catch around read+parse, shape validation, string-only ids,
+  // duplicates collapsed first-wins, view validated against the two ids.
+  function loadCompareState() {
+    var fallback = { ids: [], view: "models" };
+    try {
+      var raw = window.localStorage.getItem(COMPARE_KEY);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return fallback;
+      var ids = [];
+      if (Array.isArray(parsed.ids)) {
+        parsed.ids.forEach(function (id) {
+          if (typeof id === "string" && ids.indexOf(id) === -1) ids.push(id);
+        });
+      }
+      return { ids: ids, view: parsed.view === "compare" ? "compare" : "models" };
+    } catch (e) {
+      return fallback;
+    }
+  }
+
   var MODELS = [];
   var FETCHED_AT = null;
   var VIA = null;
@@ -67,13 +92,20 @@
   var MODEL_COL_WIDTH = 260;
   var ADD_COL_WIDTH = 44;
   var COL_GAP = 10; // must match border-spacing in styles.css
-  var compareIds = [];
+  var compareStored = loadCompareState();
+  var compareIds = compareStored.ids;
   var emptyColumns = COMPARE_EMPTY_DEFAULT;
-  var activeView = "models";
+  var activeView = compareStored.view;
 
   function saveState() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* storage unavailable — ignore */ }
+  }
+
+  function saveCompare() {
+    try {
+      window.localStorage.setItem(COMPARE_KEY, JSON.stringify({ ids: compareIds, view: activeView }));
     } catch (e) { /* storage unavailable — ignore */ }
   }
 
@@ -589,12 +621,22 @@
     modelsView.hidden = view !== "models";
     compareView.hidden = view !== "compare";
     updateViewSwitcher();
+    saveCompare(); // the active view persists across reloads (gate decision)
     if (view === "compare") {
       renderCompare();
     } else {
       render();
     }
     setStatusArea(statusMode);
+  }
+
+  // Applies the stored active view to the containers at boot, before any
+  // fetch, so a reload returns to the view that was open.
+  function applyInitialView() {
+    modelsControls.hidden = activeView !== "models";
+    modelsView.hidden = activeView !== "models";
+    compareView.hidden = activeView !== "compare";
+    updateViewSwitcher();
   }
 
   function clearCompare() {
@@ -663,29 +705,38 @@
     '</th>';
   }
 
-  function compareRowHtml(label, cellHtml, models) {
+  function compareRowHtml(label, cellHtml, models, extraCells) {
     var cells = "";
     for (var i = 0; i < models.length; i++) {
       cells += "<td>" + cellHtml(models[i]) + "</td>";
     }
-    return '<tr><th scope="row">' + escapeHtml(label) + "</th>" + cells + "</tr>";
+    return '<tr><th scope="row">' + escapeHtml(label) + "</th>" + cells + (extraCells || "") + "</tr>";
   }
 
   // Field rows top→bottom (design decision 7): Description, Input, Output,
   // conditional extra-pricing rows, Context, input/output modalities, Created,
   // Expires. Every API string passes through escapeHtml/attr.
-  function compareBodyHtml(models) {
+  function compareBodyHtml(models, emptyCount) {
+    var extraKeys = compareExtraKeys(models);
+    // An empty column beside model columns spans every field row through a
+    // single cell, so its box is the same height as the model columns' boxes
+    // (maintainer gate decision, 2026-12-31).
+    var rowCount = 8 + extraKeys.length;
+    var emptyCells = "";
+    for (var e = 0; e < emptyCount; e++) {
+      emptyCells += '<td class="compare-empty-body" rowspan="' + rowCount + '"></td>';
+    }
     var html = compareRowHtml("Description", function (m) {
       var d = String(m.description || "").trim();
       return d ? escapeHtml(d) : '<span class="muted">—</span>';
-    }, models);
+    }, models, emptyCells);
     html += compareRowHtml("Input", function (m) {
       return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.prompt : null);
     }, models);
     html += compareRowHtml("Output", function (m) {
       return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.completion : null);
     }, models);
-    compareExtraKeys(models).forEach(function (key) {
+    extraKeys.forEach(function (key) {
       html += compareRowHtml(extraLabel(key), function (m) {
         return extraCellHtml(findExtra(m, key));
       }, models);
@@ -718,6 +769,7 @@
   // (design decisions 2–3 and 7).
   function renderCompare() {
     hideTooltip();
+    closeComparePopup();
 
     var models = [];
     for (var i = 0; i < compareIds.length; i++) {
@@ -754,10 +806,12 @@
       head += compareHeadHtml(m);
     });
     for (var e = 0; e < emptyColumns; e++) {
+      var slotKey = "s" + (n + e);
       head +=
         '<th class="compare-empty-head" scope="col">' +
           '<div class="compare-search">' +
-            '<input type="search" class="compare-search-input" placeholder="Search models\u2026" aria-label="Search models to add to the comparison" autocomplete="off" spellcheck="false">' +
+            '<input type="search" id="compare-input-' + slotKey + '" data-slot="' + slotKey + '" class="compare-search-input" role="combobox" aria-expanded="false" aria-controls="compare-listbox-' + slotKey + '" aria-autocomplete="list" aria-activedescendant="" placeholder="Search models\u2026" aria-label="Search models to add to the comparison" autocomplete="off" spellcheck="false">' +
+            '<div role="listbox" id="compare-listbox-' + slotKey + '" class="compare-listbox" hidden></div>' +
           '</div>' +
         '</th>';
     }
@@ -767,7 +821,7 @@
       '</th>';
     compareHeadRow.innerHTML = head;
 
-    compareBody.innerHTML = n > 0 ? compareBodyHtml(models) : "";
+    compareBody.innerHTML = n > 0 ? compareBodyHtml(models, emptyColumns) : "";
   }
 
   function toggleCompare(id) {
@@ -784,11 +838,110 @@
     refreshCompare();
   }
 
-  // Every compare mutation refreshes both views through the established
-  // re-render pattern; persistence lands in task 3.2.
+  // Every compareIds mutation saves and refreshes both views through the
+  // established re-render pattern.
   function refreshCompare() {
+    saveCompare();
     renderCompare();
     render();
+  }
+
+  // Saved ids are filtered against the loaded model set once it arrives
+  // (unknown ids dropped, order kept — design decision 6).
+  function filterCompareIds() {
+    compareIds = compareIds.filter(function (id) {
+      return !!findModel(id);
+    });
+  }
+
+  // ---- autocomplete (design decision 5) ------------------------------------
+
+  // Open popup state: one search field can be active at a time.
+  var openSlotKey = null;
+  var activeSuggestIndex = -1;
+
+  // The list search's predicate (name/id/description substring), with
+  // already-compared ids excluded and name-ascending order.
+  function compareSuggestions(query) {
+    var q = String(query || "").trim().toLowerCase();
+    var out = MODELS.filter(function (m) {
+      if (compareIds.indexOf(String(m.id || "")) !== -1) return false;
+      return matchesSearch(m, q);
+    });
+    out.sort(function (a, b) {
+      return String(a.name || a.id || "").toLowerCase().localeCompare(
+        String(b.name || b.id || "").toLowerCase(), "en", { sensitivity: "base" });
+    });
+    return out;
+  }
+
+  function openComparePopup(slotKey, query) {
+    var input = document.getElementById("compare-input-" + slotKey);
+    var listbox = document.getElementById("compare-listbox-" + slotKey);
+    if (!input || !listbox) return;
+    openSlotKey = slotKey;
+    activeSuggestIndex = -1;
+    var html = "";
+    compareSuggestions(query).forEach(function (m, i) {
+      var id = String(m.id || "");
+      var name = String(m.name || "").trim() || id;
+      html += '<div role="option" id="compare-option-' + slotKey + "-" + i + '" class="compare-option" data-suggest="' + escapeHtml(id) + '" data-slot="' + escapeHtml(slotKey) + '" aria-selected="false">' +
+        '<span class="compare-option-name">' + escapeHtml(name) + '</span>' +
+        '<span class="model-id">' + escapeHtml(id) + '</span>' +
+      '</div>';
+    });
+    if (!html) {
+      html = '<div class="compare-option compare-option-empty" role="presentation">No models match</div>';
+    }
+    listbox.innerHTML = html;
+    listbox.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant", "");
+  }
+
+  function closeComparePopup() {
+    if (openSlotKey === null) return;
+    var input = document.getElementById("compare-input-" + openSlotKey);
+    var listbox = document.getElementById("compare-listbox-" + openSlotKey);
+    if (input) {
+      input.setAttribute("aria-expanded", "false");
+      input.setAttribute("aria-activedescendant", "");
+    }
+    if (listbox) {
+      listbox.hidden = true;
+      listbox.innerHTML = "";
+    }
+    openSlotKey = null;
+    activeSuggestIndex = -1;
+  }
+
+  function updateActiveSuggest() {
+    if (openSlotKey === null) return;
+    var input = document.getElementById("compare-input-" + openSlotKey);
+    var listbox = document.getElementById("compare-listbox-" + openSlotKey);
+    if (!input || !listbox) return;
+    var opts = listbox.querySelectorAll('[role="option"]');
+    for (var i = 0; i < opts.length; i++) {
+      var active = i === activeSuggestIndex;
+      opts[i].classList.toggle("active", active);
+      opts[i].setAttribute("aria-selected", active ? "true" : "false");
+      if (active && opts[i].scrollIntoView) opts[i].scrollIntoView({ block: "nearest" });
+    }
+    input.setAttribute("aria-activedescendant",
+      activeSuggestIndex >= 0 && opts[activeSuggestIndex] ? opts[activeSuggestIndex].id : "");
+  }
+
+  // Selecting replaces the empty column's slot with the model id; with the
+  // empty columns rendered after the model columns, appending keeps the
+  // filled column in the leftmost empty slot's position.
+  function selectCompareModel(slotKey, id) {
+    if (typeof id !== "string" || !id) return;
+    if (compareIds.indexOf(id) !== -1) return; // one column per model
+    if (!findModel(id)) return;
+    compareIds.push(id);
+    emptyColumns = Math.max(0, emptyColumns - 1);
+    closeComparePopup();
+    refreshCompare();
   }
 
   // ---- tooltip --------------------------------------------------------------
@@ -984,10 +1137,75 @@
       renderCompare();
       return;
     }
+    var option = target.closest("[data-suggest]");
+    if (option) {
+      selectCompareModel(option.getAttribute("data-slot"), option.getAttribute("data-suggest"));
+      return;
+    }
     var removeBtn = target.closest("[data-compare-remove]");
     if (removeBtn) {
       removeCompare(removeBtn.getAttribute("data-compare-remove"));
     }
+  });
+
+  // Keep focus on the search field while suggestions are clicked, so the
+  // popup survives mousedown→click.
+  compareView.addEventListener("mousedown", function (e) {
+    if (e.target && typeof e.target.closest === "function" && e.target.closest("[data-suggest]")) {
+      e.preventDefault();
+    }
+  });
+
+  compareView.addEventListener("focusin", function (e) {
+    var input = e.target;
+    if (!input || !input.classList || !input.classList.contains("compare-search-input")) return;
+    openComparePopup(input.getAttribute("data-slot"), input.value);
+  });
+
+  compareView.addEventListener("input", function (e) {
+    var input = e.target;
+    if (!input || !input.classList || !input.classList.contains("compare-search-input")) return;
+    openComparePopup(input.getAttribute("data-slot"), input.value);
+  });
+
+  compareView.addEventListener("keydown", function (e) {
+    var input = e.target;
+    if (!input || !input.classList || !input.classList.contains("compare-search-input")) return;
+    var slotKey = input.getAttribute("data-slot");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (openSlotKey !== slotKey) openComparePopup(slotKey, input.value);
+      var count = document.querySelectorAll("#compare-listbox-" + slotKey + ' [role="option"]').length;
+      if (e.key === "ArrowDown") {
+        activeSuggestIndex = Math.min(activeSuggestIndex + 1, count - 1);
+      } else {
+        activeSuggestIndex = Math.max(activeSuggestIndex - 1, 0);
+      }
+      updateActiveSuggest();
+    } else if (e.key === "Enter") {
+      if (activeSuggestIndex < 0) return;
+      var option = document.getElementById(input.getAttribute("aria-activedescendant"));
+      if (!option) return;
+      e.preventDefault();
+      selectCompareModel(slotKey, option.getAttribute("data-suggest"));
+    } else if (e.key === "Escape") {
+      closeComparePopup();
+    }
+  });
+
+  // Clicking away (or tabbing out) closes an open popup.
+  document.addEventListener("mousedown", function (e) {
+    if (openSlotKey === null) return;
+    var t = e.target;
+    if (t && typeof t.closest === "function" && t.closest(".compare-search")) return;
+    closeComparePopup();
+  });
+
+  document.addEventListener("focusin", function (e) {
+    if (openSlotKey === null) return;
+    var t = e.target;
+    if (t && typeof t.closest === "function" && t.closest(".compare-search")) return;
+    closeComparePopup();
   });
 
   compareClearBtn.addEventListener("click", clearCompare);
@@ -1036,12 +1254,15 @@
 
     searchInput.value = state.search;
     updateAgeFilterButtons();
+    applyInitialView();
 
     fetchModels().then(function (result) {
       MODELS = result.models;
       FETCHED_AT = Date.now();
       VIA = result.via;
+      filterCompareIds();
       render();
+      if (activeView === "compare") renderCompare();
     }).catch(function (err) {
       showError(err);
     });

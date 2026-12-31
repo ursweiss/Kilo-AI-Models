@@ -61,8 +61,9 @@ fetch, so switching is instant and the `file://` path is untouched. The
 loading and error boxes stay **view-independent** (one fetch, one data
 state); the empty-state box (list-filter driven) is only shown while the
 models view is active — `setStatusArea` gains that one condition. The active
-view is a module-level variable, not persisted (contract is silent; kept
-out of scope deliberately).
+view is persisted alongside the comparison (decision 6, `view` field) — the
+maintainer's 2026-12-31 gate decision makes a reload return to the same
+view.
 
 Alternatives considered:
 
@@ -83,7 +84,11 @@ navigation come for free. Sticky mechanism (the app already uses sticky
 - `.compare-wrapper { overflow: auto; }` — the scroll container, visually
   transparent (no border, background or shadow): the grid reads as a row of
   independent column boxes on the page background, not one wide slab
-  (maintainer gate decision, 2026-12-31).
+  (maintainer gate decision, 2026-12-31). It carries a **full height**
+  (`height: calc(100vh - 190px)`), so the autocomplete popup — absolutely
+  positioned inside the grid — is never clipped by the wrapper's overflow
+  and the wrapper never grows a scrollbar for a hidden popup (same gate
+  decision).
 - Model-name header row: `thead th { position: sticky; top: 0; z-index: 2; }`.
 - Field labels: `tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; }`.
 - Corner cell: sticky top **and** left, `z-index: 3`.
@@ -103,6 +108,11 @@ navigation come for free. Sticky mechanism (the app already uses sticky
   model/empty column 260 px (within the ~280 px cap), trailing `+` column
   ~44 px. Fixed widths guarantee the cap and keep columns uniform; the
   wrapper scrolls horizontally when the sum exceeds the viewport.
+- Column-box sizing (maintainer gate decision, 2026-12-31): while no model
+  column exists the header cells carry a minimal height (240 px), so the
+  column boxes read as cards instead of thin strips; an empty column beside
+  model columns spans every field row through a single `rowspan` body cell,
+  so its box is the same height as the model columns' boxes.
 
 Alternatives considered:
 
@@ -188,13 +198,16 @@ Each empty column's search field is a combobox: input `role="combobox"` with
 
 ### 6. Persistence: second key, same guards
 
-`COMPARE_KEY = "kilo-models-compare:v1"` stores `{"ids":[ … ]}` in column
-order. `loadCompareState()` mirrors `loadState()`: try/catch around
-read+parse, object/shape validation, non-string entries dropped, duplicates
-collapsed (first wins); anything unrecognized → empty array. After `MODELS`
-loads, saved ids are filtered against the loaded model set (unknown ids
-dropped, order preserved) — the contract's "dropped on load". Every
-mutation writes the key (try/catch-guarded, like `saveState`).
+`COMPARE_KEY = "kilo-models-compare:v1"` stores `{"ids":[ … ], "view": …}` —
+the model ids in column order plus the active view (the maintainer's
+2026-12-31 gate decision persists the view too). `loadCompareState()`
+mirrors `loadState()`: try/catch around read+parse, object/shape
+validation, non-string entries dropped, duplicates collapsed (first wins),
+`view` validated against `models`/`compare` (anything unrecognized →
+`models`); anything unrecognized → empty ids. After `MODELS` loads, saved
+ids are filtered against the loaded model set (unknown ids dropped, order
+preserved) — the contract's "dropped on load". Every `compareIds` mutation
+and every view switch writes the key (try/catch-guarded, like `saveState`).
 `kilo-models-table:v1` keeps its exact shape and behavior.
 
 Alternative considered: folding compare ids into `kilo-models-table:v1` —

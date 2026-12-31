@@ -596,7 +596,10 @@ button.chip:focus-visible {
 
 .compare-wrapper {
   overflow: auto;
-  max-height: calc(100vh - 190px);
+  /* Full height, not max-height: the absolutely-positioned autocomplete
+     popup lives inside this scroll container, so a content-sized wrapper
+     would clip it (and grow a scrollbar for the hidden popup). */
+  height: calc(100vh - 190px);
 }
 
 /* Models as columns, fields as rows. border-collapse: separate with
@@ -660,7 +663,16 @@ button.chip:focus-visible {
 
 .compare-table.compare-table-empty thead th {
   border-radius: var(--radius);
+  /* While no model column exists the header cells carry a minimal height,
+     so the column boxes read as cards instead of thin strips (maintainer
+     gate decision, 2026-12-31). */
+  height: 240px;
 }
+
+/* An empty column beside model columns spans every field row through this
+   cell, so its box matches the model columns' box height. */
+
+.compare-empty-body { border-radius: 0 0 var(--radius) var(--radius); }
 
 /* Sticky corner cell — fixed on both scroll axes, above the other sticky
    cells. */
@@ -698,6 +710,47 @@ button.chip:focus-visible {
 }
 
 .compare-search-input::-webkit-search-cancel-button { display: none; }
+
+/* Autocomplete popup (ARIA combobox, design decision 5). */
+
+.compare-search { position: relative; }
+
+.compare-listbox {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+
+.compare-listbox[hidden] { display: none; }
+
+.compare-option {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.compare-option:hover,
+.compare-option.active { background: var(--surface-3); }
+
+.compare-option-name {
+  display: block;
+  font-weight: 600;
+  color: var(--text);
+  white-space: normal;
+  word-break: break-word;
+}
+
+.compare-option-empty {
+  color: var(--text-muted);
+  cursor: default;
+}
 
 .compare-table .compare-add-head { padding: 4px; }
 

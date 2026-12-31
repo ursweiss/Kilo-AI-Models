@@ -34,10 +34,11 @@ maintainer has approved the scope contract for this in KIL-2's description
   **reorder by dragging** the header (mouse and touch, six-dot grip,
   grab/grabbing cursors) with a keyboard-accessible alternative; a **Clear
   all** button removes every column.
-- **Persistence**: the selected model ids (in column order) persist under a
-  **new** localStorage key `kilo-models-compare:v1`, try/catch-guarded; ids
-  unknown to the loaded model set are dropped on load. `kilo-models-table:v1`
-  is untouched.
+- **Persistence**: the selected model ids (in column order) and the active
+  view persist under a **new** localStorage key `kilo-models-compare:v1`
+  (`{ids, view}`), try/catch-guarded; ids unknown to the loaded model set are
+  dropped on load. `kilo-models-table:v1` is untouched. (The active view was
+  added to the scope by the maintainer's 2026-12-31 gate review.)
 - **Docs**: AGENTS.md updated in the same change — the persistence constraint
   (a second localStorage key) and the manual validation checklist (new
   Compare-view items). No dependencies, no build step, no framework
@@ -88,9 +89,8 @@ No breaking changes.
   `design.md` states this after the same consultation.
 - **Out of scope**: sharing/comparing via URL; mobile-specific layout tweaks
   beyond horizontal scroll; any change to the list view's combined pricing
-  display or tooltip; persisting the active view (the contract specifies
-  persistence for the model ids only); the recommended KI-1 reconciliation
-  (stale CORS error text/checklist — not tasked, separate concern).
+  display or tooltip; the recommended KI-1 reconciliation (stale CORS error
+  text/checklist — not tasked, separate concern).
 - **Tuff**: KIL-2 (this work; https://whity.mooo.com:8787/dev/kilo-ai-models/tasks/2).
   Checked the Kilo AI Models project for related open work: KIL-2 is the only
   open task — nothing is duplicated.
