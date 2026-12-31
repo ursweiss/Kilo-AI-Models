@@ -99,7 +99,7 @@ Touches the existing pointer-drag and arrow-key reorder code (design 6).
 Flagged per the proposal brief: if it struggles, hand off and give it its
 own fresh session (restart rule, docs/development.md).
 
-- [ ] 3.1 Clear the active sort at drag activation: when `dragState.active`
+- [x] 3.1 Clear the active sort at drag activation: when `dragState.active`
   flips true (4 px threshold), set `compareSort = null` before the first
   preview re-render so `computeDropIndex`/`moveCompareColumn` stay in
   manual-order space; a sub-threshold press never clears; a cancelled drag
@@ -109,14 +109,14 @@ own fresh session (restart rule, docs/development.md).
   drop-slot preview and live reflow still work, no grid flapping, touch drag
   behaves like mouse, a sub-threshold press changes nothing, the new manual
   order survives a reload.
-- [ ] 3.2 Clear the active sort on ArrowLeft/ArrowRight grip moves (design
+- [x] 3.2 Clear the active sort on ArrowLeft/ArrowRight grip moves (design
   6, maintainer-confirmed at plan review): clear `compareSort` first, then move the
   column one position in the manual order via the existing
   `moveCompareColumn` path; focus and the live-region announcement follow as
   today. Verify: `node --check app.js`; manual — arrow-moving a focused
   column while sorted clears the sort, the move applies in manual order,
   focus lands on the moved header, the announcement is correct.
-- [ ] 3.3 Add the AGENTS.md manual-checklist items for the clear interactions:
+- [x] 3.3 Add the AGENTS.md manual-checklist items for the clear interactions:
   sort cleared by drag and by keyboard reorder, drag preview unchanged,
   manual order persists after a drag. Verify: items present in AGENTS.md.
 

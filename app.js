@@ -1391,6 +1391,18 @@
       if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
       dragState.active = true;
       dragRowHeights = measureRowHeights(); // lock the grid height for the drag
+      // Any manual reorder dissolves the sort first (add-compare-sort-coloring
+      // design decision 6): the sort clears at activation — before the first
+      // preview re-render — so computeDropIndex/moveCompareColumn indices stay
+      // in manual-order space. A sub-threshold press never reaches here; a
+      // drag that activates and is then cancelled leaves the sort cleared
+      // (the manual intent already happened) but moves nothing. Row heights
+      // stay valid: sorting moves columns, not rows.
+      if (compareSort) {
+        compareSort = null;
+        saveCompare();
+        renderCompare(); // manual order in the DOM before any index math
+      }
       document.body.classList.add("compare-dragging");
       var model = findModel(dragState.id);
       var name = model ? (String(model.name || "").trim() || String(model.id || "")) : dragState.id;
@@ -1439,6 +1451,14 @@
     if (from === -1) return;
     var to = e.key === "ArrowLeft" ? from - 1 : from + 1;
     if (to < 0 || to >= compareIds.length) return;
+    // Any manual reorder dissolves the sort first (design decision 6): the
+    // move applies in manual-order space via the existing path; focus and
+    // the live-region announcement follow as today. A blocked edge move is
+    // not a reorder, so it never clears the sort.
+    if (compareSort) {
+      compareSort = null;
+      saveCompare();
+    }
     if (moveCompareColumn(id, to)) announceMove(id, to);
   });
 
