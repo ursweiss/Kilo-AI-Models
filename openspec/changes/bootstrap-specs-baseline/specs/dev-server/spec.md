@@ -4,8 +4,8 @@
 
 Behavior contract for `serve.py`: the zero-dependency Python-stdlib server
 that serves the app's static files and reverse-proxies `GET /api/v1/models`
-to the Kilo AI gateway same-origin, bypassing the gateway's missing CORS
-headers.
+to the Kilo AI gateway same-origin, so the page's data fetch works without
+depending on the gateway's CORS configuration.
 
 ## ADDED Requirements
 
