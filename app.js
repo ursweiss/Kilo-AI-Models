@@ -860,11 +860,9 @@
   }
 
   // Sort controls for one header cell (add-compare-sort-coloring design
-  // decision 7): the right-aligned symbol button plus the clear-sort × while
-  // this field's sort is active. The × renders to the LEFT of the symbol so
-  // the symbol stays pinned at the right edge in every state — a second
-  // click on the same spot toggles the direction instead of landing on the
-  // × and clearing the sort (maintainer review, 2026-12-31). The glyph and
+  // decision 7): the right-aligned symbol button, which cycles the active
+  // row asc → desc → none — one control carries sorting and clearing, and
+  // its click target never moves beside a second button. The glyph and
   // aria-sort follow the list view's pattern; the button is natively
   // keyboard-operable (Tab + Enter/Space). field null — a non-sortable row,
   // or fewer than two models compared — renders the plain label with no
@@ -874,11 +872,7 @@
     var active = compareSort && compareSort.field === field;
     var ariaSort = active ? (compareSort.dir === "asc" ? "ascending" : "descending") : "none";
     var aria = "Sort by " + label + " — " + SORT_FIELDS[field].action;
-    var controls = "";
-    if (active) {
-      controls += '<button type="button" class="icon-btn compare-sort-clear" data-compare-sort-clear title="Clear sort" aria-label="Clear sort">&#215;</button>';
-    }
-    controls += '<button type="button" class="compare-sort-btn" data-compare-sort="' + escapeHtml(field) +
+    var controls = '<button type="button" class="compare-sort-btn" data-compare-sort="' + escapeHtml(field) +
       '" title="' + attr(aria) + '" aria-label="' + attr(aria) + '">' +
       '<span class="compare-sort-indicator" aria-hidden="true"></span></button>';
     return {
@@ -1147,15 +1141,17 @@
     refreshCompare();
   }
 
-  // Activating a row's sort symbol toggles its direction; activating a
-  // different row replaces the sort — only one active row at a time
-  // (add-compare-sort-coloring design decision 7). Saved through the
-  // existing refreshCompare path; Clear all and the clear-sort × are the
-  // only ways to clear it (removing a column keeps it).
+  // Clicking a row's sort symbol cycles the active row asc → desc → none
+  // (the none state clears the sort); activating a different row replaces
+  // the sort and starts at asc — only one active row at a time
+  // (add-compare-sort-coloring design decision 7). One control carries both
+  // sorting and clearing, so the symbol's click target is the only thing
+  // next to it. Saved through the existing refreshCompare path; Clear all
+  // and the cycle's none state clear the sort (removing a column keeps it).
   function toggleCompareSort(field) {
     if (!SORT_FIELDS[field]) return;
     if (compareSort && compareSort.field === field) {
-      compareSort = { field: field, dir: compareSort.dir === "asc" ? "desc" : "asc" };
+      compareSort = compareSort.dir === "asc" ? { field: field, dir: "desc" } : null;
     } else {
       compareSort = { field: field, dir: "asc" };
     }
@@ -1637,12 +1633,6 @@
     var sortBtn = target.closest("[data-compare-sort]");
     if (sortBtn) {
       toggleCompareSort(sortBtn.getAttribute("data-compare-sort"));
-      return;
-    }
-    var clearSortBtn = target.closest("[data-compare-sort-clear]");
-    if (clearSortBtn) {
-      compareSort = null;
-      refreshCompare();
       return;
     }
     if (target.closest("[data-compare-add]")) {

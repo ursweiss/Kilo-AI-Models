@@ -1022,17 +1022,6 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
 .compare-table th[aria-sort="ascending"] .compare-sort-btn,
 .compare-table th[aria-sort="descending"] .compare-sort-btn { color: var(--accent); }
 
-/* The clear-sort × beside the active row's symbol — sized like the remove
-   button. */
-
-.compare-sort-clear {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  font-size: 14px;
-  line-height: 1;
-}
-
 /* The corner cell's "Models" label matches the row labels' look. */
 
 .compare-table thead th.compare-corner .compare-row-label {

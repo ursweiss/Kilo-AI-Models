@@ -55,7 +55,7 @@ clean; AGENTS.md checklist items landed.
   — valid sort restored on reload, unknown field / bad dir / wrong shape →
   unsorted with columns intact, corrupt whole value → empty comparison, no
   crash.
-- [ ] 2.2 Render the sort controls in `app.js` + `styles.css`: right-aligned
+- [x] 2.2 Render the sort controls in `app.js` + `styles.css`: right-aligned
   sort symbol button on every colored row header plus the corner cell
   (labeled "Models", sorts by name); `aria-sort` on the `<th>`, descriptive
   `aria-label`/`title` on the button, `aria-hidden` glyph (list-view
@@ -66,7 +66,7 @@ clean; AGENTS.md checklist items landed.
   app.js`; manual — every sortable row shows a symbol, Description/modality
   rows never do, direction cycles and none returns to the manual order,
   single active sort, keyboard (Tab + Enter/Space) operates the buttons.
-- [ ] 2.3 Apply the sort overlay in `renderCompare` (design 5): sorted copy
+- [x] 2.3 Apply the sort overlay in `renderCompare` (design 5): sorted copy
   of the model list, never touching `compareIds`; gate on ≥ 2 models and on
   the sort's row rendering (a saved extra-pricing sort whose row is absent
   keeps state but has no visible effect); resolve the replace-in-place
@@ -81,7 +81,7 @@ clean; AGENTS.md checklist items landed.
   reload restores the sort, Clear all clears it, selecting a model from
   autocomplete or the list toggle re-sorts immediately, replace-in-place
   still targets the clicked column, `file://` still works, console clean.
-- [ ] 2.4 Add the AGENTS.md manual-checklist items for sorting: sorting per
+- [x] 2.4 Add the AGENTS.md manual-checklist items for sorting: sorting per
   row with the asc → desc → none cycle, single active sort, name tie-break,
   undefined placement per the green/red rule, "Models" header sort, none
   clearing the sort, sort cleared by Clear all, re-sort on model add,
