@@ -1127,10 +1127,19 @@
       dragPreview && dragRowHeights ? dragRowHeights.slice(1) : null);
   }
 
+  // Adding a model from the list retires every empty search column: the
+  // session result matches the reload state — model columns and the +
+  // column only (fix-compare-reload-empty-column design decision 3,
+  // revised 2027-01-01). The remove branch only ever empties the
+  // comparison, which ensureEmptyColumn inside refreshCompare covers.
   function toggleCompare(id) {
     var idx = compareIds.indexOf(id);
-    if (idx === -1) compareIds.push(id);
-    else compareIds.splice(idx, 1);
+    if (idx === -1) {
+      compareIds.push(id);
+      emptyColumns = 0;
+    } else {
+      compareIds.splice(idx, 1);
+    }
     refreshCompare();
   }
 

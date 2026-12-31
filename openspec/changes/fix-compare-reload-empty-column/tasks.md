@@ -56,7 +56,7 @@ clause is superseded.
   conventional subject citing KIL-4. Verify: the reworded item is present in
   AGENTS.md and maps to a spec scenario in the delta; `git show --stat` shows
   `app.js` + `AGENTS.md` in the same commit.
-- [ ] 1.4 List-view toggle add removes every empty search column (revised
+- [x] 1.4 List-view toggle add removes every empty search column (revised
   design decision 3, maintainer decision 2027-01-01 — supersedes the
   "adding leaves shown empty columns untouched" clause of the 2026-12-31
   plan review): in `toggleCompare`'s add branch set `emptyColumns = 0`
