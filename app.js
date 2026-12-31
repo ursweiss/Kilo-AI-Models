@@ -1683,6 +1683,12 @@
     if (target.closest("[data-compare-add]")) {
       emptyColumns += 1;
       renderCompare();
+      // Focus the new column's search field — it is the last one in the
+      // head row (empty columns render after the model columns); its
+      // suggestion popup opens on focus, as for any search field
+      // (fix-compare-reload-empty-column design decision 7).
+      var searchInputs = document.querySelectorAll("#compare-head-row .compare-search-input");
+      if (searchInputs.length) searchInputs[searchInputs.length - 1].focus();
       return;
     }
     var option = target.closest("[data-suggest]");

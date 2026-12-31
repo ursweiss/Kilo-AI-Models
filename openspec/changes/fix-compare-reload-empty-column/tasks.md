@@ -72,7 +72,7 @@ maintainer's request: `+` focuses the new column's search field (task 1.5).
   reload; models present + one `+` column → toggle add → the `+` column is
   removed; toggle-removing the last model afterwards → the one empty search
   column returns; autocomplete fill still consumes the column it fills.
-- [ ] 1.5 `+` focuses the new column's search field (maintainer request,
+- [x] 1.5 `+` focuses the new column's search field (maintainer request,
   2027-01-01 — rides KIL-4 per the maintainer; design decision 7): after
   `renderCompare()` in the `+` click handler, focus the last
   `.compare-search-input` in the head row — the popup opening on focus is
