@@ -40,8 +40,11 @@ references into `app.js`, verified 2026-12-31):
 - The restored empty-column state is a pure function of the persisted ids:
   `ids.length === 0 ? 1 : 0`.
 - An empty comparison — from **any** path (boot, header `×`, list-view
-  toggle, ghost-id drop, Clear all) — always shows exactly one empty search
-  column; session-added `+` columns are preserved.
+  toggle, ghost-id drop, Clear all) — always shows its add affordance: at
+  least one empty search column, session-added `+` columns included
+  (decision 2).
+- A list-view add lands on the reload state: adding a model via the
+  list-view toggle removes every empty search column (decision 3).
 - Every other compare interaction behaves byte-identically; the storage
   shape is untouched.
 
@@ -128,17 +131,39 @@ complicates the `+`/`×` state machine; hooking `removeCompare` and
 `toggleCompare` individually — duplicates the call and misses future paths
 that `refreshCompare` would otherwise cover for free.
 
-### 3. The rule is one-directional: emptiness shows a column; adding never hides one
+### 3. A list-view add retires every empty search column (revised 2027-01-01)
 
-The invariant fires only when the comparison **becomes empty**. Adding a
-model — via the list-view toggle or autocomplete — while an empty column is
-shown leaves it untouched (contract, maintainer decision); the only path
-that consumes an empty column is `selectCompareModel` filling it (existing
-behavior, unchanged). So within a session an empty column can coexist with
-model columns (user-added via `+`, or left by a toggle-add) — the rule
-governs the default/restored state and the empty-state guarantee, not a
-strict "never coexist" invariant (maintainer-confirmed at plan review,
-2026-12-31).
+The invariant (decision 2) fires when the comparison **becomes empty**. The
+add direction is ruled too, by maintainer decision 2027-01-01 — revising
+the plan-review decision of 2026-12-31, which left shown empty columns
+untouched: **adding a model via the list-view toggle sets the empty-column
+count to 0.** Every empty search column is removed — the grid holds the
+model columns and the trailing `+` column only, exactly the state a reload
+would restore (the boot derivation yields 0 whenever the ids are
+non-empty). The maintainer reported the leftover derived column reading as
+a bug — the session state must match the reload state — and made the
+removal unconditional: all empty columns go, including any added via `+`.
+
+Implementation: in `toggleCompare`'s add branch (the `push` path), set
+`emptyColumns = 0` before `refreshCompare()`. The remove branch, the
+`ensureEmptyColumn` invariant, `selectCompareModel` and
+`removeEmptyColumn` are unchanged.
+
+Boundary — the autocomplete path keeps its existing behavior: filling a
+search column consumes that column (`selectCompareModel`'s decrement); any
+other empty columns shown are the user's explicit `+` session state and
+stay. With one empty column (the derived one) the autocomplete fill already
+lands on the reload state; only multi-empty-column sessions keep columns a
+reload would drop — the accepted `+` session-only semantics (scenario
+"Plus-added columns are session-only"). Maintainer-approved with the
+revision, 2027-01-01.
+
+*Alternatives rejected:* consuming a single empty column per list-add
+(mirroring the autocomplete fill) — leaves the multi-column case and the
+reload asymmetry the maintainer reported; retiring empty columns only on
+the empty→non-empty transition — a second rule branch for the same visible
+result; leaving the count untouched (the 2026-12-31 decision) — the
+reported bug itself.
 
 ### 4. No persistence change
 
@@ -193,6 +218,10 @@ merges into `openspec/specs/` at archive time on this branch.
   ever changes `emptyColumns`, and only when the comparison is empty; drag,
   sort and persistence operate on model columns and the stored shape. The
   existing manual-checklist compare items are re-run in verification.
+- **[List-add clears `+` columns too]** → intended: the 2027-01-01
+  maintainer decision removes every empty column unconditionally, so the
+  session result always matches the reload state; the `+` button still
+  re-adds columns on demand.
 
 ## Migration Plan
 

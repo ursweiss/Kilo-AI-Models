@@ -14,7 +14,10 @@ requirement and its scenarios), `design.md` (decisions 1–6; the derivation
 point and the invariant hook are settled there; the two judgment calls —
 decisions 2–3, the toggle-removal generalization and the "at least one"
 semantics — were confirmed by the maintainer at plan review, 2026-12-31,
-and the plan is approved).
+and the plan is approved). Decision 3 was revised on 2027-01-01 by
+maintainer decision: a list-view add removes every empty search column
+(task 1.4); the 2026-12-31 "adding leaves shown empty columns untouched"
+clause is superseded.
 
 ## 1. Implement the fix and land its docs — one commit
 
@@ -53,10 +56,26 @@ and the plan is approved).
   conventional subject citing KIL-4. Verify: the reworded item is present in
   AGENTS.md and maps to a spec scenario in the delta; `git show --stat` shows
   `app.js` + `AGENTS.md` in the same commit.
+- [ ] 1.4 List-view toggle add removes every empty search column (revised
+  design decision 3, maintainer decision 2027-01-01 — supersedes the
+  "adding leaves shown empty columns untouched" clause of the 2026-12-31
+  plan review): in `toggleCompare`'s add branch set `emptyColumns = 0`
+  after the push, so the session result matches the reload state — model
+  columns + the trailing `+` column, no search columns; the remove branch,
+  `ensureEmptyColumn`, `selectCompareModel`'s fill-consumes-one and
+  `removeEmptyColumn`'s guard stay as is. Reword the AGENTS.md "Compare grid
+  scaffold" clause "adding a model while an empty column is shown leaves it
+  untouched" to the new rule. Verify: `node --check app.js` passes; empty
+  comparison (one derived or two `+` columns) → list-view toggle add → no
+  search column, model column(s) + `+` column only; the same grid after a
+  reload; models present + one `+` column → toggle add → the `+` column is
+  removed; toggle-removing the last model afterwards → the one empty search
+  column returns; autocomplete fill still consumes the column it fills.
 
-Verify: `node --check app.js` clean; the manual checks named in 1.1–1.2 pass
-via `python3 serve.py`; console clean; the single commit carries code +
-checklist.
+Verify: `node --check app.js` clean; the manual checks named in 1.1–1.2 and
+1.4 pass via `python3 serve.py`; console clean; the revision lands as two
+commits — the artifact revision (`docs(openspec)`) and the behavior commit
+(`app.js` + `AGENTS.md` checklist + task 1.4 checkbox).
 
 ## 2. Verification — affected and regression items
 

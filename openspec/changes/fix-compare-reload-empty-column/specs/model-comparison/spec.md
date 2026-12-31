@@ -74,9 +74,17 @@ remove just that empty column.
   follows the persisted ids — none when at least one model is compared, one
   when the comparison is empty
 
-#### Scenario: Adding a model leaves shown empty columns untouched
+## ADDED Requirements
 
-- **WHEN** a model is added — via the list-view toggle — while an empty
-  column is shown
-- **THEN** the shown empty column stays as it is; adding a model never
-  removes an empty column
+### Requirement: List-view add removes empty columns
+
+Adding a model from the list view SHALL remove every empty search column —
+the grid holds the model columns and the `+` column only, the state a reload
+would restore.
+
+#### Scenario: A list-view add removes the shown empty columns
+
+- **WHEN** a model is added via the list-view compare toggle while one or
+  more empty columns are shown
+- **THEN** every empty search column is removed — the grid holds the model
+  columns and the `+` column only, the state a reload would restore

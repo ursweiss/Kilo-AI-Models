@@ -26,8 +26,12 @@ description is the contract this change implements exactly).
   the comparison becomes empty — removing the last model column with the
   header `×`, removing the last model via the list-view toggle, saved ids
   dropped as ghosts after the fetch (all saved ids unknown), or Clear all —
-  the one empty search column is shown. Adding a model (list-view toggle or
-  autocomplete) while an empty column is shown leaves it untouched.
+  the one empty search column is shown.
+- **List-add retires the empty columns** (maintainer decision, revised
+  2027-01-01): adding a model via the list-view toggle removes every empty
+  search column — the session result matches the reload state (model
+  columns and the `+` column only). Filling a column through its search
+  field keeps its existing behavior: the fill consumes that column.
 - **`+` columns stay session-only**: empty columns added via `+` do not
   survive a reload — unchanged semantics, now explicit and spec-covered.
 - **Docs in the same commit**: the AGENTS.md "Compare grid scaffold" manual
@@ -36,9 +40,10 @@ description is the contract this change implements exactly).
   on this branch (spec-drift rule).
 
 Not breaking: no storage key is added or renamed, `kilo-models-table:v1` is
-untouched, the list view is unchanged, existing stored state loads as today
-(the reload behavior is exactly what this change fixes), and every other
-compare interaction — `+`, `×`, Clear all, replace-in-place, drag/keyboard
+untouched, the list view itself is unchanged (the toggle's effect on the
+compare view is the rule above), existing stored state loads as today (the
+reload behavior is exactly what this change fixes), and every other compare
+interaction — `+`, `×`, Clear all, replace-in-place, drag/keyboard
 reordering, row sorting, min/max marking — is unchanged.
 
 ## Capabilities
@@ -52,17 +57,21 @@ reordering, row sorting, min/max marking — is unchanged.
 - `model-comparison`: the requirement "Empty columns, add and clear controls"
   gains the reload-derivation rule and the invariant that an empty comparison
   — from any path, including ghost-id drop after load — shows exactly one
-  empty search column. New scenarios cover reload with and without compared
+  empty search column; new scenarios cover reload with and without compared
   models, last-model-column removal, session-only `+` columns, and the
-  ghost-id edge case. All other requirements of the capability are unchanged
-  (including "Comparison persistence" — the stored shape does not change).
+  ghost-id edge case. A new requirement, "List-view add removes empty
+  columns", states the 2027-01-01 rule: adding a model from the list view
+  removes every empty search column. All other requirements of the
+  capability are unchanged (including "Comparison persistence" — the stored
+  shape does not change).
 
 ## Impact
 
 - **Code**: `app.js` only — the compare state's initial empty-column count
-  (derived from the persisted ids at boot) and the invariant hook at the
-  points where the comparison can become empty. No `styles.css`, `index.html`
-  or `serve.py` change.
+  (derived from the persisted ids at boot), the invariant hook at the
+  points where the comparison can become empty, and the list-view add's
+  empty-column reset (decision 3). No `styles.css`, `index.html` or
+  `serve.py` change.
 - **Docs**: the AGENTS.md manual-checklist item is reworded in the same commit
   as the behavior change (spec-drift rule).
 - **Dependencies**: none — vanilla JS only (ADR-00003 respected).
