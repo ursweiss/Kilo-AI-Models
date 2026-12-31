@@ -3,6 +3,7 @@
   "use strict";
 
   var STORAGE_KEY = "kilo-models-table:v1";
+  var COMPARE_KEY = "kilo-models-compare:v1";
   var DIRECT_URL = "https://ai-gateway.kilo.ai/api/v1/models";
   var PROXY_URL = "./api/v1/models";
   var KNOWN_FIELDS = ["name", "pricing", "context", "input", "output", "created", "expires"];
@@ -29,6 +30,10 @@
 
   var COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
   var INFO_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r="1.05" fill="currentColor"/></svg>';
+  // Two-column glyph for the per-row compare toggle; filled while added.
+  var COMPARE_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="4.5" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="2.5" width="4.5" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+  // Six-dot drag grip (two columns of three dots) for column reordering.
+  var GRIP_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="6" cy="4" r="1.4" fill="currentColor"/><circle cx="10" cy="4" r="1.4" fill="currentColor"/><circle cx="6" cy="8" r="1.4" fill="currentColor"/><circle cx="10" cy="8" r="1.4" fill="currentColor"/><circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="10" cy="12" r="1.4" fill="currentColor"/></svg>';
 
   // ---- state --------------------------------------------------------------
 
@@ -51,14 +56,58 @@
   }
 
   var state = loadState();
+
+  // Compare persistence (design decision 6): {"ids":[ … ], "view": …} —
+  // column order plus the active view; same guards as the table key —
+  // try/catch around read+parse, shape validation, string-only ids,
+  // duplicates collapsed first-wins, view validated against the two ids.
+  function loadCompareState() {
+    var fallback = { ids: [], view: "models" };
+    try {
+      var raw = window.localStorage.getItem(COMPARE_KEY);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return fallback;
+      var ids = [];
+      if (Array.isArray(parsed.ids)) {
+        parsed.ids.forEach(function (id) {
+          if (typeof id === "string" && ids.indexOf(id) === -1) ids.push(id);
+        });
+      }
+      return { ids: ids, view: parsed.view === "compare" ? "compare" : "models" };
+    } catch (e) {
+      return fallback;
+    }
+  }
+
   var MODELS = [];
   var FETCHED_AT = null;
   var VIA = null;
   var SEARCH_TIMER = null;
 
+  // Compare view state — compareIds holds the model ids in column order and
+  // is the single source of truth (design decision 3); emptyColumns counts
+  // the empty columns with a search field on top. Persistence lands in task
+  // 3.2 under kilo-models-compare:v1.
+  var COMPARE_EMPTY_DEFAULT = 1;
+  var LABEL_COL_WIDTH = 160;
+  var MODEL_COL_WIDTH = 280; // the ~280 px cap — widened so names breathe
+  var ADD_COL_WIDTH = 44;
+  var COL_GAP = 10; // must match border-spacing in styles.css
+  var compareStored = loadCompareState();
+  var compareIds = compareStored.ids;
+  var emptyColumns = COMPARE_EMPTY_DEFAULT;
+  var activeView = compareStored.view;
+
   function saveState() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* storage unavailable — ignore */ }
+  }
+
+  function saveCompare() {
+    try {
+      window.localStorage.setItem(COMPARE_KEY, JSON.stringify({ ids: compareIds, view: activeView }));
     } catch (e) { /* storage unavailable — ignore */ }
   }
 
@@ -81,6 +130,17 @@
   var tooltip = document.getElementById("tooltip");
   var ths = Array.prototype.slice.call(document.querySelectorAll("th[data-sort]"));
   var ageButtons = Array.prototype.slice.call(document.querySelectorAll(".age-filter-buttons button[data-age]"));
+
+  var modelsControls = document.getElementById("models-controls");
+  var modelsView = document.getElementById("models-view");
+  var compareView = document.getElementById("compare-view");
+  var compareCount = document.getElementById("compare-count");
+  var compareClearBtn = document.getElementById("compare-clear-btn");
+  var compareTable = document.getElementById("compare-table");
+  var compareColgroup = document.getElementById("compare-colgroup");
+  var compareHeadRow = document.getElementById("compare-head-row");
+  var compareBody = document.getElementById("compare-body");
+  var viewButtons = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
 
   // ---- helpers -------------------------------------------------------------
 
@@ -350,6 +410,15 @@
       ? '<button type="button" class="icon-btn info-btn" data-tooltip="' + attr(description) + '" aria-label="' + attr(description) + '">' + INFO_ICON + '</button>'
       : "";
 
+    // Per-row compare toggle (models-table delta; design decision 8): adds or
+    // removes the model from the comparison; two states, aria-pressed marks
+    // membership.
+    var inCompare = compareIds.indexOf(id) !== -1;
+    var compareAria = (inCompare ? "Remove " : "Add ") + name + (inCompare ? " from" : " to") + " comparison";
+    var compareBtn = '<button type="button" class="icon-btn compare-btn' + (inCompare ? " compared" : "") +
+      '" data-compare="' + escapeHtml(id) + '" aria-pressed="' + (inCompare ? "true" : "false") +
+      '" title="' + attr(compareAria) + '" aria-label="' + attr(compareAria) + '">' + COMPARE_ICON + '</button>';
+
     var extraBtn = "";
     if (extra.length) {
       var extraRows = extraTooltipRows(extra);
@@ -393,6 +462,7 @@
         '<span class="model-name">' + escapeHtml(name) + '</span>' +
         '<span class="name-actions">' +
           '<button type="button" class="icon-btn copy-btn" data-copy="' + escapeHtml(id) + '" title="Copy model id" aria-label="Copy model id: ' + escapeHtml(id) + '">' + COPY_ICON + '</button>' +
+          compareBtn +
           infoBtn +
         '</span>' +
       '</div>' + idLine + '</td>' +
@@ -486,11 +556,17 @@
     });
   }
 
+  // The loading and error boxes are shared by both views (one fetch, one data
+  // state); the empty-state box is filter-driven and only shown while the
+  // models view is active (design decision 1).
+  var statusMode = "none";
+
   function setStatusArea(which) {
+    statusMode = which;
     loadingState.hidden = which !== "loading";
     errorState.hidden = which !== "error";
-    emptyState.hidden = which !== "empty";
-    statusArea.hidden = which === "none";
+    emptyState.hidden = !(which === "empty" && activeView === "models");
+    statusArea.hidden = which === "none" || (which === "empty" && activeView !== "models");
   }
 
   function render() {
@@ -525,6 +601,618 @@
     setStatusArea("none");
     modelsBody.innerHTML = sorted.map(renderRow).join("");
   }
+
+  // ---- compare view ---------------------------------------------------------
+
+  function updateViewSwitcher() {
+    viewButtons.forEach(function (btn) {
+      var active = btn.getAttribute("data-view") === activeView;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  // Toggles the view containers and switcher states, then renders the target
+  // from the already-loaded MODELS — no fetch, so switching is instant (design
+  // decision 1). The loading/error boxes stay view-independent; the empty box
+  // is re-evaluated for the active view.
+  function switchView(view) {
+    if (view !== "models" && view !== "compare") return;
+    activeView = view;
+    modelsControls.hidden = view !== "models";
+    modelsView.hidden = view !== "models";
+    compareView.hidden = view !== "compare";
+    updateViewSwitcher();
+    saveCompare(); // the active view persists across reloads (gate decision)
+    if (view === "compare") {
+      renderCompare();
+    } else {
+      render();
+    }
+    setStatusArea(statusMode);
+  }
+
+  // Applies the stored active view to the containers at boot, before any
+  // fetch, so a reload returns to the view that was open.
+  function applyInitialView() {
+    modelsControls.hidden = activeView !== "models";
+    modelsView.hidden = activeView !== "models";
+    compareView.hidden = activeView !== "compare";
+    updateViewSwitcher();
+  }
+
+  function clearCompare() {
+    compareIds = [];
+    emptyColumns = COMPARE_EMPTY_DEFAULT;
+    replaceSlotIndex = null;
+    refreshCompare();
+  }
+
+  function findModel(id) {
+    for (var i = 0; i < MODELS.length; i++) {
+      if (String(MODELS[i].id) === id) return MODELS[i];
+    }
+    return null;
+  }
+
+  function findExtra(model, key) {
+    var extra = extraPricing(model);
+    for (var i = 0; i < extra.length; i++) {
+      if (extra[i].key === key) return extra[i];
+    }
+    return null;
+  }
+
+  // Extra-pricing cell: list-view formatting (design decision 7) — discount
+  // as a percentage, everything else through priceLineHtml (dynamic chip,
+  // $x/M); missing → muted "—".
+  function extraCellHtml(item) {
+    if (!item) return '<span class="muted">—</span>';
+    if (item.key === "discount") {
+      var d = numOrNull(item.raw);
+      return d === null ? escapeHtml(item.raw) : escapeHtml(d + "%");
+    }
+    return priceLineHtml(item.raw);
+  }
+
+  // Union of the compared models' extra-pricing keys, alphabetical by label
+  // (the same order as the list view's +N tooltip); a zero discount never
+  // enters extraPricing, so it neither creates nor fills a row.
+  function compareExtraKeys(models) {
+    var keys = [];
+    models.forEach(function (m) {
+      extraPricing(m).forEach(function (item) {
+        if (keys.indexOf(item.key) === -1) keys.push(item.key);
+      });
+    });
+    keys.sort(function (a, b) {
+      return extraLabel(a).localeCompare(extraLabel(b), "en", { sensitivity: "base" });
+    });
+    return keys;
+  }
+
+  function compareHeadHtml(model, pos, total) {
+    var id = String(model.id || "");
+    var name = String(model.name || "").trim() || id;
+    var isFree = model.isFree === true;
+    var aria = "Remove " + name + " from comparison";
+    var gripAria = "Reorder " + name + ", position " + (pos + 1) + " of " + total +
+      ". Arrow keys move the column left or right.";
+    return '<th scope="col" class="compare-model-head">' +
+      '<div class="compare-head-line">' +
+        '<button type="button" class="icon-btn compare-grip" data-grip="' + escapeHtml(id) + '" title="' + attr(gripAria) + '" aria-label="' + attr(gripAria) + '">' + GRIP_ICON + '</button>' +
+        '<span class="free-dot ' + (isFree ? "free" : "paid") + '" title="' + (isFree ? "Free model" : "Paid model") + '">$</span>' +
+        '<span class="compare-head-names">' +
+          '<button type="button" class="compare-name-btn" data-edit="' + escapeHtml(id) + '" title="' + attr("Replace " + name + " — search for another model in this column") + '" aria-label="' + attr("Replace " + name + " in this column") + '">' + escapeHtml(name) + '</button>' +
+          '<span class="model-id">' + escapeHtml(id) + '</span>' +
+        '</span>' +
+        '<button type="button" class="icon-btn compare-remove-btn" data-compare-remove="' + escapeHtml(id) + '" title="' + attr(aria) + '" aria-label="' + attr(aria) + '">&#215;</button>' +
+      '</div>' +
+    '</th>';
+  }
+
+  function compareRowHtml(label, cellHtml, models, height) {
+    var cells = "";
+    for (var i = 0; i < models.length; i++) {
+      cells += "<td>" + cellHtml(models[i]) + "</td>";
+    }
+    var style = height ? ' style="height:' + height + 'px"' : "";
+    return "<tr" + style + '><th scope="row">' + escapeHtml(label) + "</th>" + cells + "</tr>";
+  }
+
+  // Field rows top→bottom (design decision 7): Description, Input, Output,
+  // conditional extra-pricing rows, Context, input/output modalities, Created,
+  // Expires. Every API string passes through escapeHtml/attr. entries drives
+  // the column order (model columns, search columns, the drag slot); the +
+  // column spans every row through its own cell. With no model column a single
+  // synthetic body row gives the cards their body part (gate decision).
+  // unionModels is the full compared set while dragging, so the row labels
+  // stay stable; heights lock the rows to their pre-drag measurements so the
+  // grid does not flap.
+  function compareBodyHtml(entries, unionModels, heights) {
+    var descCell = function (m) {
+      var d = String(m.description || "").trim();
+      return d ? escapeHtml(d) : '<span class="muted">—</span>';
+    };
+    var extraKeys = compareExtraKeys(unionModels);
+    var rowCount = 8 + extraKeys.length;
+    var hasModel = entries.some(function (en) { return en.kind === "model"; });
+    if (!hasModel) {
+      var spacer = "";
+      entries.forEach(function (en) {
+        if (en.kind === "search") spacer += '<td class="compare-empty-body"></td>';
+      });
+      spacer += '<td class="compare-add-body"></td>';
+      return '<tr><th scope="row" class="compare-spacer-label"></th>' + spacer + "</tr>";
+    }
+    var firstCells = "";
+    var rowModels = [];
+    entries.forEach(function (en) {
+      if (en.kind === "model") {
+        firstCells += "<td>" + descCell(en.model) + "</td>";
+        rowModels.push(en.model);
+      } else if (en.kind === "search") {
+        firstCells += '<td class="compare-empty-body" rowspan="' + rowCount + '"></td>';
+      } else if (en.kind === "slot") {
+        firstCells += '<td class="compare-drop-slot" rowspan="' + rowCount + '"></td>';
+      }
+    });
+    firstCells += '<td class="compare-add-body" rowspan="' + rowCount + '"></td>';
+    var headStyle = heights && heights[0] ? ' style="height:' + heights[0] + 'px"' : "";
+    var html = "<tr" + headStyle + '><th scope="row">Description</th>' + firstCells + "</tr>";
+    html += compareRowHtml("Input", function (m) {
+      return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.prompt : null);
+    }, rowModels, heights && heights[1]);
+    html += compareRowHtml("Output", function (m) {
+      return priceLineHtml(m.pricing && typeof m.pricing === "object" ? m.pricing.completion : null);
+    }, rowModels, heights && heights[2]);
+    extraKeys.forEach(function (key, i) {
+      html += compareRowHtml(extraLabel(key), function (m) {
+        return extraCellHtml(findExtra(m, key));
+      }, rowModels, heights && heights[3 + i]);
+    });
+    html += compareRowHtml("Context", function (m) {
+      var c = numOrNull(m.context_length);
+      return c === null ? '<span class="muted">—</span>' : escapeHtml(formatContext(c));
+    }, rowModels, heights && heights[3 + extraKeys.length]);
+    html += compareRowHtml("Input modality", function (m) {
+      return badgesHtml(modList(m, "input_modalities"));
+    }, rowModels, heights && heights[4 + extraKeys.length]);
+    html += compareRowHtml("Output modality", function (m) {
+      return badgesHtml(modList(m, "output_modalities"));
+    }, rowModels, heights && heights[5 + extraKeys.length]);
+    html += compareRowHtml("Created", function (m) {
+      var c = createdNum(m);
+      return c === null ? '<span class="muted">unknown</span>' : escapeHtml(formatDate(c) || "unknown");
+    }, rowModels, heights && heights[6 + extraKeys.length]);
+    html += compareRowHtml("Expires", function (m) {
+      var e = expiresStr(m);
+      if (e === null) return '<span class="muted">—</span>';
+      return escapeHtml(e) + ' <span class="badge badge-danger" title="Model is deprecated — expires ' + escapeHtml(e) + '">Deprecated</span>';
+    }, rowModels, heights && heights[7 + extraKeys.length]);
+    return html;
+  }
+
+  // Header of a search column: the combobox input plus its popup, and the ×
+  // control — cancel for a replacement column, remove for an empty column.
+  function compareSearchHeadHtml(slotKey, isReplace) {
+    var removeAttr = isReplace
+      ? 'data-compare-cancel-replace="' + escapeHtml(slotKey) + '"'
+      : 'data-compare-empty-remove="' + escapeHtml(slotKey) + '"';
+    var removeLabel = isReplace ? "Cancel replacement" : "Remove empty column";
+    return '<th class="compare-empty-head" scope="col">' +
+      '<div class="compare-empty-head-line">' +
+        '<div class="compare-search">' +
+          '<input type="search" id="compare-input-' + escapeHtml(slotKey) + '" data-slot="' + escapeHtml(slotKey) + '" class="compare-search-input" role="combobox" aria-expanded="false" aria-controls="compare-listbox-' + escapeHtml(slotKey) + '" aria-autocomplete="list" aria-activedescendant="" placeholder="Search models\u2026" aria-label="Search models to add to the comparison" autocomplete="off" spellcheck="false">' +
+          '<div role="listbox" id="compare-listbox-' + escapeHtml(slotKey) + '" class="compare-listbox" hidden></div>' +
+        '</div>' +
+        '<button type="button" class="icon-btn compare-remove-btn" ' + removeAttr + ' title="' + removeLabel + '" aria-label="' + removeLabel + '">&#215;</button>' +
+      '</div>' +
+    '</th>';
+  }
+
+  // Renders the grid: sticky corner cell, one header per model column (name,
+  // free/paid dot, id, ×) and per empty column (search field on top), the
+  // trailing + column, the field rows and the toolbar count / Clear all
+  // (design decisions 2–3 and 7).
+  function renderCompare() {
+    hideTooltip();
+    closeComparePopup();
+
+    var models = [];
+    for (var i = 0; i < compareIds.length; i++) {
+      var m = findModel(compareIds[i]);
+      if (m) models.push(m); // an id unknown to the model set renders no column
+    }
+    var n = models.length;
+    compareCount.textContent = n === 1 ? "1 model compared" : n + " models compared";
+    compareClearBtn.hidden = n === 0;
+
+    // While dragging, the grid shows the remaining columns reflowed around
+    // the dragged column's slot plus the drop seam (gate decision); the
+    // dragged column itself is represented by the floating clone.
+    var preview = dragPreview && findModel(dragPreview.id) ? dragPreview : null;
+    var renderModels = models;
+    if (preview) {
+      renderModels = models.filter(function (m) {
+        return String(m.id) !== preview.id;
+      });
+    }
+    var slotAt = preview ? Math.max(0, Math.min(preview.targetIndex, renderModels.length)) : -1;
+    var replacing = replaceSlotIndex !== null && replaceSlotIndex < n && !preview;
+    if (replaceSlotIndex !== null && !replacing && !preview) replaceSlotIndex = null;
+
+    // Column entries: model columns, search columns (trailing empty slots and
+    // the in-place replacement column) and the drag slot while previewing.
+    var entries = [];
+    if (preview) {
+      renderModels.forEach(function (m) {
+        entries.push({ kind: "model", model: m });
+      });
+      entries.splice(slotAt, 0, { kind: "slot" });
+    } else if (replacing) {
+      models.forEach(function (m, i) {
+        entries.push(i === replaceSlotIndex
+          ? { kind: "search", slotKey: "r" + i, replace: true }
+          : { kind: "model", model: m });
+      });
+    } else {
+      models.forEach(function (m) {
+        entries.push({ kind: "model", model: m });
+      });
+    }
+    for (var e = 0; e < emptyColumns; e++) {
+      entries.push({ kind: "search", slotKey: "s" + (n + e), replace: false });
+    }
+
+    // Fixed column widths: label column, one per entry, trailing + column
+    // (table-layout: fixed keeps the ~280 px cap). The width must be set
+    // explicitly — a block-level table with width: auto fills the wrapper
+    // instead of shrink-wrapping. It equals the column widths plus the
+    // border-spacing gaps between and around the column boxes (COL_GAP must
+    // match border-spacing in styles.css).
+    var colWidths = [];
+    entries.forEach(function (en) {
+      colWidths.push(en.kind === "slot" ? SLOT_COL_WIDTH : MODEL_COL_WIDTH);
+    });
+    var sum = 0;
+    colWidths.forEach(function (w) { sum += w; });
+    var columnCount = colWidths.length + 2; // label + entries + trailing +
+    var total = LABEL_COL_WIDTH + sum + ADD_COL_WIDTH + COL_GAP * (columnCount + 1);
+    compareTable.style.width = total + "px";
+    compareTable.classList.toggle("compare-table-empty", n === 0);
+
+    var colgroup = '<col style="width:' + LABEL_COL_WIDTH + 'px">';
+    colWidths.forEach(function (w) {
+      colgroup += '<col style="width:' + w + 'px">';
+    });
+    colgroup += '<col style="width:' + ADD_COL_WIDTH + 'px">';
+    compareColgroup.innerHTML = colgroup;
+
+    var headThs = [];
+    entries.forEach(function (en) {
+      if (en.kind === "model") {
+        headThs.push(compareHeadHtml(en.model, compareIds.indexOf(String(en.model.id)), n));
+      } else if (en.kind === "slot") {
+        headThs.push('<th class="compare-drop-slot" scope="col"></th>');
+      } else {
+        headThs.push(compareSearchHeadHtml(en.slotKey, en.replace));
+      }
+    });
+    var head = '<th class="compare-corner" scope="col"></th>' + headThs.join("");
+    head +=
+      '<th class="compare-add-head" scope="col">' +
+        '<button type="button" class="compare-add-btn" data-compare-add aria-label="Add another empty column" title="Add column">+</button>' +
+      '</th>';
+    compareHeadRow.innerHTML = head;
+    compareHeadRow.style.height = dragPreview && dragRowHeights && dragRowHeights[0]
+      ? dragRowHeights[0] + "px" : "";
+
+    compareBody.innerHTML = compareBodyHtml(entries, models,
+      dragPreview && dragRowHeights ? dragRowHeights.slice(1) : null);
+  }
+
+  function toggleCompare(id) {
+    var idx = compareIds.indexOf(id);
+    if (idx === -1) compareIds.push(id);
+    else compareIds.splice(idx, 1);
+    refreshCompare();
+  }
+
+  function removeCompare(id) {
+    var idx = compareIds.indexOf(id);
+    if (idx === -1) return;
+    if (replaceSlotIndex !== null) {
+      if (replaceSlotIndex === idx) replaceSlotIndex = null;
+      else if (replaceSlotIndex > idx) replaceSlotIndex -= 1;
+    }
+    compareIds.splice(idx, 1);
+    refreshCompare();
+  }
+
+  // Every compareIds mutation saves and refreshes both views through the
+  // established re-render pattern.
+  function refreshCompare() {
+    saveCompare();
+    renderCompare();
+    render();
+  }
+
+  // Saved ids are filtered against the loaded model set once it arrives
+  // (unknown ids dropped, order kept — design decision 6).
+  function filterCompareIds() {
+    compareIds = compareIds.filter(function (id) {
+      return !!findModel(id);
+    });
+  }
+
+  // ---- autocomplete (design decision 5) ------------------------------------
+
+  // Open popup state: one search field can be active at a time.
+  var openSlotKey = null;
+  var activeSuggestIndex = -1;
+
+  // The list search's predicate (name/id/description substring), with
+  // already-compared ids excluded and name-ascending order.
+  function compareSuggestions(query) {
+    var q = String(query || "").trim().toLowerCase();
+    var out = MODELS.filter(function (m) {
+      if (compareIds.indexOf(String(m.id || "")) !== -1) return false;
+      return matchesSearch(m, q);
+    });
+    out.sort(function (a, b) {
+      return String(a.name || a.id || "").toLowerCase().localeCompare(
+        String(b.name || b.id || "").toLowerCase(), "en", { sensitivity: "base" });
+    });
+    return out;
+  }
+
+  function openComparePopup(slotKey, query) {
+    var input = document.getElementById("compare-input-" + slotKey);
+    var listbox = document.getElementById("compare-listbox-" + slotKey);
+    if (!input || !listbox) return;
+    if (openSlotKey !== null && openSlotKey !== slotKey) closeComparePopup();
+    openSlotKey = slotKey;
+    activeSuggestIndex = -1;
+    var html = "";
+    compareSuggestions(query).forEach(function (m, i) {
+      var id = String(m.id || "");
+      var name = String(m.name || "").trim() || id;
+      html += '<div role="option" id="compare-option-' + slotKey + "-" + i + '" class="compare-option" data-suggest="' + escapeHtml(id) + '" data-slot="' + escapeHtml(slotKey) + '" aria-selected="false">' +
+        '<span class="compare-option-name">' + escapeHtml(name) + '</span>' +
+        '<span class="model-id">' + escapeHtml(id) + '</span>' +
+      '</div>';
+    });
+    if (!html) {
+      html = '<div class="compare-option compare-option-empty" role="presentation">No models match</div>';
+    }
+    listbox.innerHTML = html;
+    listbox.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant", "");
+  }
+
+  function closeComparePopup() {
+    if (openSlotKey === null) return;
+    var input = document.getElementById("compare-input-" + openSlotKey);
+    var listbox = document.getElementById("compare-listbox-" + openSlotKey);
+    if (input) {
+      input.setAttribute("aria-expanded", "false");
+      input.setAttribute("aria-activedescendant", "");
+    }
+    if (listbox) {
+      listbox.hidden = true;
+      listbox.innerHTML = "";
+    }
+    openSlotKey = null;
+    activeSuggestIndex = -1;
+  }
+
+  function updateActiveSuggest() {
+    if (openSlotKey === null) return;
+    var input = document.getElementById("compare-input-" + openSlotKey);
+    var listbox = document.getElementById("compare-listbox-" + openSlotKey);
+    if (!input || !listbox) return;
+    var opts = listbox.querySelectorAll('[role="option"]');
+    for (var i = 0; i < opts.length; i++) {
+      var active = i === activeSuggestIndex;
+      opts[i].classList.toggle("active", active);
+      opts[i].setAttribute("aria-selected", active ? "true" : "false");
+      if (active && opts[i].scrollIntoView) opts[i].scrollIntoView({ block: "nearest" });
+    }
+    input.setAttribute("aria-activedescendant",
+      activeSuggestIndex >= 0 && opts[activeSuggestIndex] ? opts[activeSuggestIndex].id : "");
+  }
+
+  // Selecting replaces the empty column's slot with the model id; with the
+  // empty columns rendered after the model columns, appending keeps the
+  // filled column in the leftmost empty slot's position.
+  function selectCompareModel(slotKey, id) {
+    if (typeof id !== "string" || !id) return;
+    if (compareIds.indexOf(id) !== -1) return; // one column per model
+    if (!findModel(id)) return;
+    if (slotKey.charAt(0) === "r") {
+      // replacement mode: swap the id in place, position preserved
+      var idx = parseInt(slotKey.slice(1), 10);
+      if (!(idx >= 0 && idx < compareIds.length)) return;
+      compareIds.splice(idx, 1, id);
+      replaceSlotIndex = null;
+      refreshCompare();
+      return;
+    }
+    compareIds.push(id);
+    emptyColumns = Math.max(0, emptyColumns - 1);
+    closeComparePopup();
+    refreshCompare();
+  }
+
+  // Clicking a model name turns its column into the search field in place.
+  function startReplace(id) {
+    var idx = compareIds.indexOf(id);
+    if (idx === -1) return;
+    replaceSlotIndex = idx;
+    renderCompare();
+    var input = document.getElementById("compare-input-r" + idx);
+    if (input) input.focus();
+  }
+
+  // The × of an empty column removes just that empty column; the lone empty
+  // column with no models stays (the one-empty-column rule).
+  function removeEmptyColumn() {
+    if (compareIds.length === 0 && emptyColumns <= 1) return;
+    emptyColumns = Math.max(0, emptyColumns - 1);
+    renderCompare();
+  }
+
+  // ---- column reordering (design decision 4) -------------------------------
+
+  var DRAG_THRESHOLD = 4; // px of movement before a press becomes a drag
+  var dragState = null;
+  var compareLive = document.getElementById("compare-live");
+
+  function compareModelHeads() {
+    return Array.prototype.slice.call(document.querySelectorAll("#compare-head-row .compare-model-head"));
+  }
+
+  function gripForId(id) {
+    var grips = document.querySelectorAll("#compare-head-row [data-grip]");
+    for (var i = 0; i < grips.length; i++) {
+      if (grips[i].getAttribute("data-grip") === id) return grips[i];
+    }
+    return null;
+  }
+
+  function focusGrip(id) {
+    var grip = gripForId(id);
+    if (grip) grip.focus();
+    return grip;
+  }
+
+  function announceMove(id, toIndex) {
+    var model = findModel(id);
+    var name = model ? (String(model.name || "").trim() || String(model.id || "")) : id;
+    compareLive.textContent = "Moved " + name + " to position " + (toIndex + 1) + " of " + compareIds.length;
+  }
+
+  // Moves the column to targetIndex in compareIds, saves, re-renders and
+  // focuses the moved column's grip; pointerup and the arrow keys share it.
+  function moveCompareColumn(id, targetIndex) {
+    var from = compareIds.indexOf(id);
+    if (from === -1) return false;
+    if (targetIndex < 0) targetIndex = 0;
+    if (targetIndex > compareIds.length - 1) targetIndex = compareIds.length - 1;
+    if (targetIndex === from) return false;
+    compareIds.splice(from, 1);
+    compareIds.splice(targetIndex, 0, id);
+    refreshCompare();
+    focusGrip(id);
+    return true;
+  }
+
+  // Insertion index from the pointer x against the model column boundaries.
+  function measureRowHeights() {
+    var trs = document.querySelectorAll("#compare-table tr");
+    var hs = [];
+    for (var i = 0; i < trs.length; i++) hs.push(trs[i].offsetHeight);
+    return hs;
+  }
+
+  function computeDropIndex(clientX) {
+    var heads = compareModelHeads();
+    for (var i = 0; i < heads.length; i++) {
+      var rect = heads[i].getBoundingClientRect();
+      if (clientX < rect.left + rect.width / 2) return i;
+    }
+    return heads.length;
+  }
+
+  // While a drag is active, dragPreview holds {id, targetIndex}: the grid
+  // renders the remaining columns reflowed around the dragged column's slot
+  // and a narrow semi-transparent slot marks the drop seam between two
+  // columns (maintainer gate decision, 2026-12-31 — no header marking).
+  var dragPreview = null;
+  var dragRowHeights = null; // pre-drag row measurements: [header, body…], so
+  // the grid keeps its height while the preview reflows (no flapping)
+  var replaceSlotIndex = null; // column in replacement mode (name clicked)
+  var SLOT_COL_WIDTH = 32;
+
+  compareView.addEventListener("pointerdown", function (e) {
+    if (replaceSlotIndex !== null) return; // no dragging while replacing
+    var grip = e.target && typeof e.target.closest === "function" ? e.target.closest("[data-grip]") : null;
+    if (!grip) return;
+    dragState = {
+      id: grip.getAttribute("data-grip"),
+      grip: grip,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      clone: null,
+      targetIndex: -1
+    };
+    try {
+      grip.setPointerCapture(e.pointerId); // routes real moves to the grip
+    } catch (err) { /* synthetic events — element listeners still fire */ }
+  });
+
+  compareView.addEventListener("pointermove", function (e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    var dx = e.clientX - dragState.startX;
+    var dy = e.clientY - dragState.startY;
+    if (!dragState.active) {
+      if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+      dragState.active = true;
+      dragRowHeights = measureRowHeights(); // lock the grid height for the drag
+      document.body.classList.add("compare-dragging");
+      var model = findModel(dragState.id);
+      var name = model ? (String(model.name || "").trim() || String(model.id || "")) : dragState.id;
+      var clone = document.createElement("div");
+      clone.className = "compare-drag-clone";
+      clone.innerHTML = '<span class="model-name">' + escapeHtml(name) + '</span>' +
+        '<span class="model-id">' + escapeHtml(dragState.id) + '</span>';
+      document.body.appendChild(clone);
+      dragState.clone = clone;
+    }
+    dragState.clone.style.left = (e.clientX - 130) + "px";
+    dragState.clone.style.top = (e.clientY - 14) + "px";
+    dragState.targetIndex = computeDropIndex(e.clientX);
+    if (!dragPreview || dragPreview.id !== dragState.id || dragPreview.targetIndex !== dragState.targetIndex) {
+      dragPreview = { id: dragState.id, targetIndex: dragState.targetIndex };
+      renderCompare(); // remaining columns reflow around the new seam
+    }
+  });
+
+  function endDrag(e, cancelled) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    var st = dragState;
+    dragState = null;
+    dragRowHeights = null;
+    compareHeadRow.style.height = "";
+    document.body.classList.remove("compare-dragging");
+    if (st.clone && st.clone.parentNode) st.clone.parentNode.removeChild(st.clone);
+    dragPreview = null;
+    var moved = !cancelled && st.active && moveCompareColumn(st.id, st.targetIndex);
+    if (!moved) renderCompare(); // a no-op drop still clears the preview
+  }
+
+  compareView.addEventListener("pointerup", function (e) { endDrag(e, false); });
+  compareView.addEventListener("pointercancel", function (e) { endDrag(e, true); });
+
+  // Keyboard alternative: ArrowLeft/ArrowRight move the focused column one
+  // position, focus follows the moved header, and the live region announces
+  // the new position.
+  compareView.addEventListener("keydown", function (e) {
+    if (replaceSlotIndex !== null) return; // no keyboard reordering while replacing
+    var grip = e.target && typeof e.target.closest === "function" ? e.target.closest("[data-grip]") : null;
+    if (!grip || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    var id = grip.getAttribute("data-grip");
+    var from = compareIds.indexOf(id);
+    if (from === -1) return;
+    var to = e.key === "ArrowLeft" ? from - 1 : from + 1;
+    if (to < 0 || to >= compareIds.length) return;
+    if (moveCompareColumn(id, to)) announceMove(id, to);
+  });
 
   // ---- tooltip --------------------------------------------------------------
 
@@ -642,6 +1330,10 @@
       copyText(copyBtn.getAttribute("data-copy"), copyBtn);
       return;
     }
+    var compareToggle = target.closest("[data-compare]");
+    if (compareToggle) {
+      toggleCompare(compareToggle.getAttribute("data-compare"));
+    }
   });
 
   // ---- interactions ---------------------------------------------------------
@@ -699,6 +1391,131 @@
 
   retryBtn.addEventListener("click", function () { init(); });
 
+  viewButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      switchView(btn.getAttribute("data-view"));
+    });
+  });
+
+  // Delegated so re-renders never need re-binding (the + button is rebuilt
+  // with every renderCompare).
+  compareView.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.closest("[data-compare-add]")) {
+      emptyColumns += 1;
+      renderCompare();
+      return;
+    }
+    var option = target.closest("[data-suggest]");
+    if (option) {
+      selectCompareModel(option.getAttribute("data-slot"), option.getAttribute("data-suggest"));
+      return;
+    }
+    var editBtn = target.closest("[data-edit]");
+    if (editBtn) {
+      startReplace(editBtn.getAttribute("data-edit"));
+      return;
+    }
+    var cancelBtn = target.closest("[data-compare-cancel-replace]");
+    if (cancelBtn) {
+      replaceSlotIndex = null;
+      renderCompare();
+      return;
+    }
+    var emptyRemoveBtn = target.closest("[data-compare-empty-remove]");
+    if (emptyRemoveBtn) {
+      removeEmptyColumn();
+      return;
+    }
+    var removeBtn = target.closest("[data-compare-remove]");
+    if (removeBtn) {
+      removeCompare(removeBtn.getAttribute("data-compare-remove"));
+    }
+  });
+
+  // Keep focus on the search field while suggestions are clicked, so the
+  // popup survives mousedown→click.
+  compareView.addEventListener("mousedown", function (e) {
+    if (e.target && typeof e.target.closest === "function" && e.target.closest("[data-suggest]")) {
+      e.preventDefault();
+    }
+  });
+
+  compareView.addEventListener("focusin", function (e) {
+    var input = e.target;
+    if (!input || !input.classList || !input.classList.contains("compare-search-input")) return;
+    openComparePopup(input.getAttribute("data-slot"), input.value);
+  });
+
+  compareView.addEventListener("input", function (e) {
+    var input = e.target;
+    if (!input || !input.classList || !input.classList.contains("compare-search-input")) return;
+    openComparePopup(input.getAttribute("data-slot"), input.value);
+  });
+
+  compareView.addEventListener("keydown", function (e) {
+    var input = e.target;
+    if (!input || !input.classList || !input.classList.contains("compare-search-input")) return;
+    var slotKey = input.getAttribute("data-slot");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (openSlotKey !== slotKey) openComparePopup(slotKey, input.value);
+      var count = document.querySelectorAll("#compare-listbox-" + slotKey + ' [role="option"]').length;
+      if (e.key === "ArrowDown") {
+        activeSuggestIndex = Math.min(activeSuggestIndex + 1, count - 1);
+      } else {
+        activeSuggestIndex = Math.max(activeSuggestIndex - 1, 0);
+      }
+      updateActiveSuggest();
+    } else if (e.key === "Enter") {
+      if (activeSuggestIndex < 0) return;
+      var option = document.getElementById(input.getAttribute("aria-activedescendant"));
+      if (!option) return;
+      e.preventDefault();
+      selectCompareModel(slotKey, option.getAttribute("data-suggest"));
+    } else if (e.key === "Escape") {
+      closeComparePopup();
+      if (slotKey.charAt(0) === "r") {
+        // Escape in a replacement column exits the mode and reverts to the
+        // previous model (maintainer gate decision, 2026-12-31).
+        replaceSlotIndex = null;
+        renderCompare();
+      }
+    }
+  });
+
+  // Clicking away (or tabbing out) closes an open popup; outside a
+  // replacement column's search field it also exits replacement mode and
+  // reverts to the previous model.
+  document.addEventListener("mousedown", function (e) {
+    var t = e.target;
+    var insideSearch = t && typeof t.closest === "function" && t.closest(".compare-search");
+    if (replaceSlotIndex !== null && !insideSearch) {
+      replaceSlotIndex = null;
+      renderCompare();
+      return;
+    }
+    if (openSlotKey === null) return;
+    if (insideSearch) return;
+    closeComparePopup();
+  });
+
+  document.addEventListener("focusin", function (e) {
+    var t = e.target;
+    var insideSearch = t && typeof t.closest === "function" && t.closest(".compare-search");
+    if (replaceSlotIndex !== null && !insideSearch) {
+      replaceSlotIndex = null;
+      renderCompare();
+      return;
+    }
+    if (openSlotKey === null) return;
+    if (insideSearch) return;
+    closeComparePopup();
+  });
+
+  compareClearBtn.addEventListener("click", clearCompare);
+
   // ---- states --------------------------------------------------------------
 
   function showError(err) {
@@ -743,12 +1560,15 @@
 
     searchInput.value = state.search;
     updateAgeFilterButtons();
+    applyInitialView();
 
     fetchModels().then(function (result) {
       MODELS = result.models;
       FETCHED_AT = Date.now();
       VIA = result.via;
+      filterCompareIds();
       render();
+      if (activeView === "compare") renderCompare();
     }).catch(function (err) {
       showError(err);
     });

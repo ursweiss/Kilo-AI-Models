@@ -139,7 +139,10 @@ body {
   white-space: nowrap;
 }
 
-.age-filter-buttons {
+/* Shared pill-button group — the release-age filter and the Models/Compare
+   view switcher use the same styling (one set of rules, no duplication). */
+
+.pill-group {
   display: flex;
   gap: 2px;
   background: var(--surface);
@@ -148,7 +151,7 @@ body {
   padding: 3px;
 }
 
-.age-filter-buttons button {
+.pill-group button {
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -162,19 +165,19 @@ body {
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.age-filter-buttons button:hover { color: var(--text); }
+.pill-group button:hover { color: var(--text); }
 
-.age-filter-buttons button:focus-visible {
+.pill-group button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.age-filter-buttons button.active {
+.pill-group button.active {
   color: #0d1117;
   background: var(--accent);
 }
 
-.age-filter-buttons button.active:hover { color: #0d1117; }
+.pill-group button.active:hover { color: #0d1117; }
 
 /* ---- status areas ---- */
 
@@ -569,6 +572,379 @@ button.chip:focus-visible {
 }
 
 .cell-expires .badge-danger { vertical-align: 1px; margin-left: 6px; }
+
+/* ---- compare view ---- */
+
+#models-controls[hidden],
+#models-view[hidden],
+#compare-view[hidden] { display: none; }
+
+.compare-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.compare-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.compare-wrapper {
+  overflow: auto;
+  /* Full height, not max-height: the absolutely-positioned autocomplete
+     popup lives inside this scroll container, so a content-sized wrapper
+     would clip it (and grow a scrollbar for the hidden popup). */
+  height: calc(100vh - 190px);
+}
+
+/* Models as columns, fields as rows. border-collapse: separate with
+   per-cell borders — collapsed borders vanish from sticky cells while
+   scrolling (design decision 2). border-spacing carries the gap between the
+   column boxes; table-layout: fixed + colgroup widths keep every column at
+   the ~280 px cap. Each column reads as its own box on the page background
+   (maintainer gate decision, 2026-12-31). */
+
+.compare-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 10px 0;
+  font-size: 13px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 8px 12px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface); /* opaque — scrolled content never shows through */
+  text-align: left;
+  vertical-align: top;
+}
+
+/* Sticky model-name header row. */
+
+.compare-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* Sticky field-label column. */
+
+.compare-table tbody th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* Rounded bottom ends of each column box; with an empty body (no model
+   column yet) the header row closes its box on all corners. */
+
+.compare-table tbody tr:last-child th,
+.compare-table tbody tr:last-child td {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+.compare-table.compare-table-empty thead th {
+  /* top corners only: the synthetic body row continues the card below */
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* With no model selected the synthetic body row gives every column card its
+   body part at a minimal height (maintainer gate decision, 2026-12-31). */
+
+.compare-table.compare-table-empty tbody tr {
+  height: 200px;
+}
+
+/* An empty column beside model columns spans every field row through this
+   cell, so its box matches the model columns' box height. */
+
+.compare-empty-body { border-radius: 0 0 var(--radius) var(--radius); }
+
+/* The label column is a card too: close its bottom corners like the others. */
+
+.compare-table tbody tr:last-child th[scope="row"] {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+/* Full-height narrow body cell of the + column card. */
+
+.compare-add-body { border-radius: 0 0 var(--radius) var(--radius); }
+
+/* The model name is the replace-in-place control (gate decision). */
+
+.compare-name-btn {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  word-break: break-word;
+}
+
+.compare-name-btn:hover { color: var(--accent); }
+
+.compare-name-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Search column header: the input plus its × control side by side. */
+
+.compare-empty-head-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.compare-empty-head-line .compare-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- column reordering (design decision 4) ---- */
+
+.compare-grip {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  cursor: grab;
+  touch-action: none; /* a touch drag on the grip moves the column, not the page */
+}
+
+.compare-grip.dragging { cursor: grabbing; }
+
+/* The drop seam while dragging (maintainer gate decision, 2026-12-31 —
+   replaces the earlier accent edge on the header). The slot is one visual
+   box across header and body: matching corner radii, square at the shared
+   edge with no border between the halves, so the two cells read as a single
+   translucent-blue box with the other boxes' corner radius and a 2 px accent
+   border. The selector outranks the generic cell rules. */
+
+.compare-table thead .compare-drop-slot {
+  padding: 0;
+  background: rgba(88, 166, 255, 0.12);
+  border: 2px solid rgba(88, 166, 255, 0.45);
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.compare-table tbody .compare-drop-slot {
+  padding: 0;
+  background: rgba(88, 166, 255, 0.12);
+  border: 2px solid rgba(88, 166, 255, 0.45);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+body.compare-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.compare-dragging .compare-grip { cursor: grabbing; }
+
+.compare-drag-clone {
+  position: fixed;
+  z-index: 200;
+  width: 260px;
+  pointer-events: none;
+  opacity: 0.75;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Sticky corner cell — fixed on both scroll axes, above the other sticky
+   cells. */
+
+.compare-table thead th.compare-corner {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  background: var(--surface-2);
+}
+
+/* Head-cell padding overrides the generic cell rule (higher specificity). */
+
+.compare-table .compare-empty-head { padding: 8px; }
+
+.compare-search-input {
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.compare-search-input::placeholder { color: var(--text-muted); }
+
+.compare-search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.18);
+}
+
+.compare-search-input::-webkit-search-cancel-button { display: none; }
+
+/* Autocomplete popup (ARIA combobox, design decision 5). */
+
+.compare-search { position: relative; }
+
+.compare-listbox {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+
+.compare-listbox[hidden] { display: none; }
+
+.compare-option {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.compare-option:hover,
+.compare-option.active { background: var(--surface-3); }
+
+.compare-option-name {
+  display: block;
+  font-weight: 600;
+  color: var(--text);
+  white-space: normal;
+  word-break: break-word;
+}
+
+.compare-option-empty {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.compare-table .compare-add-head { padding: 4px; }
+
+.compare-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 36px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.compare-add-btn:hover {
+  color: var(--accent);
+  background: var(--surface-3);
+}
+
+.compare-add-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Model column header: free/paid dot + name/id + × control. */
+
+.compare-head-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.compare-head-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.compare-head-names .model-name {
+  display: block;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.compare-remove-btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Added state of the list-view compare toggle (design decision 8 — follows
+   the .icon-btn.copied feedback pattern): accent-filled symbol, kept fully
+   opaque so membership stays visible without hovering. */
+
+.icon-btn.compared {
+  color: var(--accent);
+  background: var(--chip-bg);
+  border-color: var(--chip-border);
+}
+
+.icon-btn.compared svg rect { fill: currentColor; }
+
+.name-actions:has(> .compared) { opacity: 1; }
+
+/* Long descriptions and hostile/long names wrap instead of blowing the
+   column cap. */
+
+.compare-table td { overflow-wrap: anywhere; }
 
 /* ---- tooltip ---- */
 
