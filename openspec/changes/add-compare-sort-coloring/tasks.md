@@ -43,7 +43,7 @@ clean; AGENTS.md checklist items landed.
 
 ## 2. Row sorting — state, persistence, controls, overlay
 
-- [ ] 2.1 Add the `SORT_FIELDS` vocabulary and per-field comparable-value
+- [x] 2.1 Add the `SORT_FIELDS` vocabulary and per-field comparable-value
   extraction (design 1), the `compareSort` runtime state, and extend
   `loadCompareState`/`saveCompare`: `kilo-models-compare:v1` gains
   `{field, dir}` or `null`; loader keeps `sort` only when `field` is a known
@@ -55,7 +55,7 @@ clean; AGENTS.md checklist items landed.
   — valid sort restored on reload, unknown field / bad dir / wrong shape →
   unsorted with columns intact, corrupt whole value → empty comparison, no
   crash.
-- [ ] 2.2 Render the sort controls in `app.js` + `styles.css`: right-aligned
+- [x] 2.2 Render the sort controls in `app.js` + `styles.css`: right-aligned
   sort symbol button on every colored row header plus the corner cell
   (labeled "Models", sorts by name); `aria-sort` on the `<th>`, descriptive
   `aria-label`/`title` on the button, `aria-hidden` glyph (list-view
@@ -65,7 +65,7 @@ clean; AGENTS.md checklist items landed.
   app.js`; manual — every sortable row shows a symbol, Description/modality
   rows never do, direction toggles, single active sort, clear-sort returns
   to the manual order, keyboard (Tab + Enter/Space) operates the buttons.
-- [ ] 2.3 Apply the sort overlay in `renderCompare` (design 5): sorted copy
+- [x] 2.3 Apply the sort overlay in `renderCompare` (design 5): sorted copy
   of the model list, never touching `compareIds`; gate on ≥ 2 models and on
   the sort's row rendering (a saved extra-pricing sort whose row is absent
   keeps state but has no visible effect); resolve the replace-in-place
@@ -80,7 +80,7 @@ clean; AGENTS.md checklist items landed.
   all clears it, selecting a model from autocomplete or the list toggle
   re-sorts immediately, replace-in-place still targets the clicked column,
   `file://` still works, console clean.
-- [ ] 2.4 Add the AGENTS.md manual-checklist items for sorting: sorting per
+- [x] 2.4 Add the AGENTS.md manual-checklist items for sorting: sorting per
   row with direction toggle, single active sort, name tie-break, undefined
   placement per the green/red rule, "Models" header sort, clear-sort symbol,
   sort cleared by Clear all, re-sort on model add, persistence across reloads
