@@ -861,21 +861,26 @@
 
   // Sort controls for one header cell (add-compare-sort-coloring design
   // decision 7): the right-aligned symbol button plus the clear-sort × while
-  // this field's sort is active. The glyph and aria-sort follow the list
-  // view's pattern; the button is natively keyboard-operable (Tab +
-  // Enter/Space). field null — a non-sortable row, or fewer than two models
-  // compared — renders the plain label with no controls.
+  // this field's sort is active. The × renders to the LEFT of the symbol so
+  // the symbol stays pinned at the right edge in every state — a second
+  // click on the same spot toggles the direction instead of landing on the
+  // × and clearing the sort (maintainer review, 2026-12-31). The glyph and
+  // aria-sort follow the list view's pattern; the button is natively
+  // keyboard-operable (Tab + Enter/Space). field null — a non-sortable row,
+  // or fewer than two models compared — renders the plain label with no
+  // controls.
   function compareSortHeadHtml(label, field) {
     if (!field || !SORT_FIELDS[field]) return { attrs: "", inner: escapeHtml(label) };
     var active = compareSort && compareSort.field === field;
     var ariaSort = active ? (compareSort.dir === "asc" ? "ascending" : "descending") : "none";
     var aria = "Sort by " + label + " — " + SORT_FIELDS[field].action;
-    var controls = '<button type="button" class="compare-sort-btn" data-compare-sort="' + escapeHtml(field) +
-      '" title="' + attr(aria) + '" aria-label="' + attr(aria) + '">' +
-      '<span class="compare-sort-indicator" aria-hidden="true"></span></button>';
+    var controls = "";
     if (active) {
       controls += '<button type="button" class="icon-btn compare-sort-clear" data-compare-sort-clear title="Clear sort" aria-label="Clear sort">&#215;</button>';
     }
+    controls += '<button type="button" class="compare-sort-btn" data-compare-sort="' + escapeHtml(field) +
+      '" title="' + attr(aria) + '" aria-label="' + attr(aria) + '">' +
+      '<span class="compare-sort-indicator" aria-hidden="true"></span></button>';
     return {
       attrs: ' aria-sort="' + ariaSort + '"',
       inner: '<div class="compare-row-head"><span class="compare-row-label">' + escapeHtml(label) + "</span>" + controls + "</div>"
