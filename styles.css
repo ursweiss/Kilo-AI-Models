@@ -662,17 +662,135 @@ button.chip:focus-visible {
 }
 
 .compare-table.compare-table-empty thead th {
-  border-radius: var(--radius);
-  /* While no model column exists the header cells carry a minimal height,
-     so the column boxes read as cards instead of thin strips (maintainer
-     gate decision, 2026-12-31). */
-  height: 240px;
+  /* top corners only: the synthetic body row continues the card below */
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* With no model selected the synthetic body row gives every column card its
+   body part at a minimal height (maintainer gate decision, 2026-12-31). */
+
+.compare-table.compare-table-empty tbody tr {
+  height: 200px;
 }
 
 /* An empty column beside model columns spans every field row through this
    cell, so its box matches the model columns' box height. */
 
 .compare-empty-body { border-radius: 0 0 var(--radius) var(--radius); }
+
+/* The label column is a card too: close its bottom corners like the others. */
+
+.compare-table tbody tr:last-child th[scope="row"] {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+/* Full-height narrow body cell of the + column card. */
+
+.compare-add-body { border-radius: 0 0 var(--radius) var(--radius); }
+
+/* The model name is the replace-in-place control (gate decision). */
+
+.compare-name-btn {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  word-break: break-word;
+}
+
+.compare-name-btn:hover { color: var(--accent); }
+
+.compare-name-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Search column header: the input plus its × control side by side. */
+
+.compare-empty-head-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.compare-empty-head-line .compare-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- column reordering (design decision 4) ---- */
+
+.compare-grip {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  cursor: grab;
+  touch-action: none; /* a touch drag on the grip moves the column, not the page */
+}
+
+.compare-grip.dragging { cursor: grabbing; }
+
+/* The drop seam while dragging (maintainer gate decision, 2026-12-31 —
+   replaces the earlier accent edge on the header). The slot is one visual
+   box across header and body: matching corner radii, square at the shared
+   edge with no border between the halves, so the two cells read as a single
+   translucent-blue box with the other boxes' corner radius and a 2 px accent
+   border. The selector outranks the generic cell rules. */
+
+.compare-table thead .compare-drop-slot {
+  padding: 0;
+  background: rgba(88, 166, 255, 0.12);
+  border: 2px solid rgba(88, 166, 255, 0.45);
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.compare-table tbody .compare-drop-slot {
+  padding: 0;
+  background: rgba(88, 166, 255, 0.12);
+  border: 2px solid rgba(88, 166, 255, 0.45);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+body.compare-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.compare-dragging .compare-grip { cursor: grabbing; }
+
+.compare-drag-clone {
+  position: fixed;
+  z-index: 200;
+  width: 260px;
+  pointer-events: none;
+  opacity: 0.75;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 /* Sticky corner cell — fixed on both scroll axes, above the other sticky
    cells. */

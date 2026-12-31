@@ -109,7 +109,8 @@ When no model is selected, the grid SHALL show one empty column with a search
 field on top. A `+` button right of the last column SHALL add another empty
 column with a search field. A **Clear all** button SHALL remove every model
 column, returning the grid to the single empty-column state; a header `×`
-control SHALL remove just that model's column.
+control SHALL remove just that model's column. Every empty column SHALL carry
+the same `×` control and remove just that empty column.
 
 #### Scenario: Initial empty state
 
@@ -128,10 +129,42 @@ control SHALL remove just that model's column.
 - **THEN** every model column is removed and the grid returns to the single
   empty-column state
 
+#### Scenario: Empty column removal
+
+- **WHEN** the user clicks an empty column's `×`
+- **THEN** that empty column is removed, while the single empty column that
+  exists with no model selected stays
+
 #### Scenario: Header remove
 
 - **WHEN** the user clicks a header's `×`
 - **THEN** that model's column is removed with all its row values
+
+### Requirement: Replace a column's model from the header
+
+Clicking a model column's name SHALL turn that column into the autocomplete
+search field in place; selecting a model SHALL swap it into the same column
+position; a cancel control SHALL revert the column without changing the
+comparison. Dragging and keyboard reordering SHALL be inactive while a column
+is in replacement mode.
+
+#### Scenario: Name click opens search in place
+
+- **WHEN** the user clicks a model column's name
+- **THEN** that column shows the autocomplete search field in place and the
+  other columns stay unchanged
+
+#### Scenario: Selection swaps in place
+
+- **WHEN** a model is chosen in a column's replacement search field
+- **THEN** the new model takes that column's position and the old model
+  leaves the comparison
+
+#### Scenario: Cancel reverts
+
+- **WHEN** the user cancels the replacement
+- **THEN** the column shows its original model again and the comparison is
+  unchanged
 
 ### Requirement: Inline full-text description
 

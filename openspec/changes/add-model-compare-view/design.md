@@ -105,14 +105,17 @@ navigation come for free. Sticky mechanism (the app already uses sticky
   `compare-table-empty` class (set while no model column exists, so the body
   is empty) closes the header box on all corners.
 - `table-layout: fixed` + `<colgroup>` widths: label column 160 px, each
-  model/empty column 260 px (within the ~280 px cap), trailing `+` column
-  ~44 px. Fixed widths guarantee the cap and keep columns uniform; the
-  wrapper scrolls horizontally when the sum exceeds the viewport.
-- Column-box sizing (maintainer gate decision, 2026-12-31): while no model
-  column exists the header cells carry a minimal height (240 px), so the
-  column boxes read as cards instead of thin strips; an empty column beside
-  model columns spans every field row through a single `rowspan` body cell,
-  so its box is the same height as the model columns' boxes.
+  model/empty column 280 px (the ~280 px cap — widened on the maintainer's
+  gate review so model names breathe), trailing `+` column ~44 px. Fixed
+  widths guarantee the cap and keep columns uniform; the wrapper scrolls
+  horizontally when the sum exceeds the viewport.
+- Column-box sizing (maintainer gate decisions, 2026-12-31): empty and `+`
+  columns are full-height cards like the model columns — each spans every
+  field row through a single `rowspan` body cell, the `+` column staying
+  narrower — and with no model selected a single synthetic body row gives
+  every column its header part (`--surface-2`) and body part (`--surface`)
+  at a minimal height, so the empty state reads like a populated column
+  instead of a thin strip.
 
 Alternatives considered:
 
@@ -135,6 +138,13 @@ truth; both views derive from it:
 - Choosing a model in an empty column replaces that column's slot with the
   id (position preserved); `×` in a header removes that id; Clear all
   empties the array.
+- Every empty column carries its own `×` and removes just that empty column
+  (the lone empty column with no model selected stays, per the
+  one-empty-column rule).
+- Clicking a model column's name puts that column into **replacement mode**:
+  an autocomplete search field in place at the same position; selecting swaps
+  the id in place; a `×` cancels; drag and keyboard reordering are inactive
+  while replacement mode is open (maintainer gate decisions, 2026-12-31).
 - Every mutation saves `kilo-models-compare:v1` and re-renders the grid;
   the list view's toggle states are refreshed by re-running `render()` —
   the established re-render pattern (same cost as a search keystroke).
@@ -159,8 +169,15 @@ unified, zero dependencies):
   the dragged header gets a `grabbing` cursor and a reduced-opacity clone
   floats under the pointer (`position: fixed`).
 - `pointermove` → move the clone; compute the target insertion index from
-  the pointer x against column boundaries; show an insertion indicator
-  (accent edge on the target side).
+  the pointer x against the column boundaries; the grid re-renders live with
+  the remaining columns reflowed around the dragged column's slot and a
+  semi-transparent slot box marking the drop seam between two columns —
+  wider than a hairline, with the other boxes' corner radius, a more
+  transparent blue fill and a 2 px accent border, one continuous box across
+  header and body. While dragging, the field-row labels (including the
+  extra-pricing union) stay stable and the rows keep their pre-drag
+  heights, so the grid does not flap (maintainer gate decisions,
+  2026-12-31 — the earlier accent edge on the header was removed on review).
 - `pointerup` → if the drag activated: move the id in `compareIds` to the
   target index, save, re-render, focus the moved column's grip. If it never
   activated, nothing happens.

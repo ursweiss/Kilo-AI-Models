@@ -158,7 +158,7 @@ may get their own fresh session per the restart rule.
 
 ## 4. Column reordering
 
-- [ ] 4.1 **(Risky — pointer drag; may get its own fresh session per the
+- [x] 4.1 **(Risky — pointer drag; may get its own fresh session per the
   restart rule.)** Implement pointer-drag column reordering (design
   decision 4): a focusable grip button per model header with a static
   six-dot SVG, `cursor: grab`/`grabbing`, `touch-action: none`;
@@ -175,7 +175,7 @@ may get their own fresh session per the restart rule.
   sub-threshold press does not reorder; after a drag the order survives a
   reload; console clean.
 
-- [ ] 4.2 Implement the keyboard alternative (design decision 4): with a
+- [x] 4.2 Implement the keyboard alternative (design decision 4): with a
   column header's grip focused, ArrowLeft/ArrowRight move the column one
   position (`preventDefault`), focus follows the moved header, and a
   polite `aria-live` region announces the new position ("Moved <name> to
@@ -185,6 +185,35 @@ may get their own fresh session per the restart rule.
   moved header, and the announcement is made; the move persists across a
   reload; the full drag + keyboard checklist items pass together; console
   clean.
+
+- [x] 4.3 Rework per the maintainer's second gate review: drop the light-blue
+  header marking (accent edge on the target header) and replace it with a
+  live drag preview — the remaining column boxes shift as the pointer crosses
+  boundaries, and a narrow semi-transparent slot marks the drop seam between
+  two boxes while dragging. Design decision 4 and the AGENTS.md reordering
+  checklist item updated with the same change.
+  Verify (Tier 2): during an active drag no `compare-drop-before/after`
+  marking exists; the remaining columns reflow live and exactly one narrow
+  semi-transparent slot column sits at the seam; the drop applies the
+  previewed order and survives a reload; sub-threshold presses and cancelled
+  drags leave the grid unchanged; console clean.
+
+- [x] 4.4 Maintainer gate additions (not strictly the reordering topic but
+  explicitly requested for this phase): widen model/empty columns to the
+  ~280 px cap so names breathe; make the model name clickable so the column
+  becomes an in-place search field that swaps the model in place (cancel via
+  `×`; drag/keyboard inactive while open); give empty columns and the `+`
+  column the full-height card design (empty columns get their own `×`; the
+  `+` column stays narrower); with no model selected the columns show
+  differently colored header and body parts like a populated column. Spec
+  delta, design decisions 2–3 and the AGENTS.md checklist updated with the
+  same change.
+  Verify (Tier 2): model columns measure 280 px; clicking a name opens the
+  search in place and a selection swaps it in place while `×` reverts; empty
+  columns remove via `×` (the lone empty column with no models stays); the
+  `+` column's box is full height and narrower; with 0 models the header and
+  body parts differ in color; drag still reorders while no replacement is
+  open; console clean.
 
 ## 5. Integration verification
 
