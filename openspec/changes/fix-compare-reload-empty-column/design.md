@@ -116,6 +116,11 @@ kept; the rule guarantees the add affordance exists, not a count). This also
 matches the existing `removeEmptyColumn` guard, which never lets an empty
 comparison drop below one column.
 
+Both judgment calls raised at report time — hooking the invariant in
+`refreshCompare` so the list-view toggle-removal path gets the live rule
+alongside the header `×`, and the "at least one" semantics above — were
+confirmed by the maintainer at plan review, 2026-12-31.
+
 *Alternatives rejected:* enforcing at render time inside `renderCompare`
 (`if (compareIds.length === 0) …`) — `renderCompare` must stay a pure
 projection of state; mutating state in the renderer hides divergence and
@@ -132,7 +137,8 @@ that consumes an empty column is `selectCompareModel` filling it (existing
 behavior, unchanged). So within a session an empty column can coexist with
 model columns (user-added via `+`, or left by a toggle-add) — the rule
 governs the default/restored state and the empty-state guarantee, not a
-strict "never coexist" invariant.
+strict "never coexist" invariant (maintainer-confirmed at plan review,
+2026-12-31).
 
 ### 4. No persistence change
 

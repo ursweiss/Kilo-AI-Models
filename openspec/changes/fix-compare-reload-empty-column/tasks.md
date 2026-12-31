@@ -11,7 +11,10 @@ step 3).
 Reference: `proposal.md` (what/why), `specs/model-comparison/spec.md`
 (behavior contract — the modified "Empty columns, add and clear controls"
 requirement and its scenarios), `design.md` (decisions 1–6; the derivation
-point and the invariant hook are settled there).
+point and the invariant hook are settled there; the two judgment calls —
+decisions 2–3, the toggle-removal generalization and the "at least one"
+semantics — were confirmed by the maintainer at plan review, 2026-12-31,
+and the plan is approved).
 
 ## 1. Implement the fix and land its docs — one commit
 
