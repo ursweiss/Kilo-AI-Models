@@ -11,7 +11,7 @@ maintainer's approval (docs/development.md step 3).
 
 ## 1. Cross-check `models-table` against code and the running app
 
-- [ ] 1.1 Cross-check the data-layer requirements (shape-tolerant
+- [x] 1.1 Cross-check the data-layer requirements (shape-tolerant
   normalization, proxy fetch + `file://` degraded path/KI-1, escaped
   rendering, defensive field access) in
   `openspec/changes/bootstrap-specs-baseline/specs/models-table/spec.md`
@@ -23,7 +23,7 @@ maintainer's approval (docs/development.md step 3).
   with instructions and Retry. Any requirement not true of the code is
   fixed in the delta file (code wins) or recorded as a discrepancy in the
   gate report.
-- [ ] 1.2 Cross-check the display and interaction requirements (row
+- [x] 1.2 Cross-check the display and interaction requirements (row
   display, pricing/description tooltips, "+N" extra-pricing tooltip,
   tooltip viewport clamping, sorting with unknowns last both directions,
   search, release-age filter, clipboard copy + execCommand fallback,

@@ -46,9 +46,9 @@ non-empty `id`. Any other shape SHALL be treated as a load failure.
 
 The app SHALL fetch models from `./api/v1/models` (same-origin, served by
 `serve.py`) and SHALL report "via local proxy" on success. Opened via
-`file://`, it SHALL additionally attempt a direct fetch of the gateway; the
-gateway sends no CORS headers (KI-1), so that attempt fails and the app SHALL
-show a friendly error state with the cause, instructions to run
+`file://`, it SHALL additionally attempt a direct fetch of the gateway and
+SHALL report "direct" when that succeeds. When every attempt fails, the app
+SHALL show a friendly error state with the cause, instructions to run
 `python3 serve.py`, and a Retry button — never a crash.
 
 #### Scenario: Served through the proxy
@@ -56,11 +56,18 @@ show a friendly error state with the cause, instructions to run
 - **WHEN** the page loads over http and the proxy responds
 - **THEN** the table renders and the status line includes "via local proxy"
 
-#### Scenario: file:// degrades to a friendly error
+#### Scenario: file:// loads via the direct fetch
 
-- **WHEN** the page is opened from `file://` and the direct fetch is blocked
-  by CORS
-- **THEN** the error state shows the CORS cause, the instructions (open a
+- **WHEN** the page is opened from `file://` and the gateway answers the
+  direct fetch with CORS headers (today: `Access-Control-Allow-Origin: *` —
+  KI-1's revisit trigger has fired)
+- **THEN** the table renders and the status line includes "direct"
+
+#### Scenario: file:// degrades to a friendly error when every attempt fails
+
+- **WHEN** the page is opened from `file://` and every fetch attempt fails
+  (the proxy is down, or the gateway blocks CORS again)
+- **THEN** the error state shows the cause, the instructions (open a
   terminal, run `python3 serve.py`, open
   `http://127.0.0.1:8765`) and a Retry button
 
@@ -88,8 +95,9 @@ aria-labels).
 
 ### Requirement: Defensive field access
 
-The app SHALL tolerate missing, null or malformed model fields, showing a
-muted "—" placeholder (or "unknown" for the created date) instead of failing.
+The app SHALL tolerate missing, null or malformed model fields instead of
+failing: absent values show a muted "—" placeholder (or "unknown" for the
+created date), and malformed strings render as escaped text.
 
 #### Scenario: Missing context length
 
@@ -111,7 +119,10 @@ expiration.
 #### Scenario: Pricing formats
 
 - **WHEN** a pricing value is `"0"` THEN it shows "$0.00/M"; `"-1"` shows a
-  "dynamic" chip; any other finite value shows "$X.XX/M" per million tokens
+  "dynamic" chip; any other finite numeric value shows the per-million price —
+  "$X.XX/M" at $1/M and above, and up to four decimals with trailing zeros
+  stripped below $1/M (e.g. "$0.3/M"); a missing or empty value shows a muted
+  "—" and a non-numeric string shows as escaped raw text
 - **THEN** the IN and OUT lines reflect the prompt and completion prices
 
 #### Scenario: Free model
