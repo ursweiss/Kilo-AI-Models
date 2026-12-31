@@ -74,10 +74,10 @@ maintainer's approval (docs/development.md step 3).
 
 ## 3. Verify the change
 
-- [ ] 3.1 Run `openspec validate bootstrap-specs-baseline --strict` and
+- [x] 3.1 Run `openspec validate bootstrap-specs-baseline --strict` and
   fix every error and warning it reports. Verify: the command exits 0 with
   no warnings.
-- [ ] 3.2 Coverage cross-check: walk the AGENTS.md manual validation
+- [x] 3.2 Coverage cross-check: walk the AGENTS.md manual validation
   checklist item by item and confirm each maps to at least one scenario in
   the three delta files; note any gap in the gate report (do not patch the
   checklist itself — out of scope). Verify: a written mapping in the gate
