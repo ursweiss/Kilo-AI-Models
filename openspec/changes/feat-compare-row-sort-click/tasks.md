@@ -74,6 +74,15 @@ written, never improvise.
   `--no-verify`). Verify: `git show --stat` shows `app.js` + `styles.css` +
   `AGENTS.md` in the same commit; the item maps to the `model-comparison`
   delta scenarios.
+- [ ] 1.5 Gate revision (maintainer directive, 2027-01-01): declare
+  `text-transform: uppercase` and `letter-spacing: 0.06em` explicitly on
+  `.compare-row-sort-btn` (styles.css), mirroring `.th-btn` — the
+  form-control UA styles reset both on `<button>`, so the row labels
+  rendered mixed-case (design decision 3 revision). Verify: the row-label
+  span computes uppercase/0.66px/11px/700/muted; row heights match main on
+  the same models and viewport ("Input cache read" row 50px, table 488px);
+  the corner cell look is unchanged; console clean; commit citing KIL-6
+  (hooks on — never `--no-verify`).
 
 Gate: post the phase 1 gate report (results of 1.1–1.4, deviations from
 `design.md`, the dropped hover-background observation), wait for maintainer

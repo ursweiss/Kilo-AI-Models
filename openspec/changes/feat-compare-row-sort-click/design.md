@@ -137,6 +137,23 @@ Rewrite the row-sort block (styles.css ~1052–1121):
   inherit the `th`'s muted 11px/700/uppercase look; the corner button
   inherits the `thead th` font and the corner label override still gives
   "Models" its row-label look.
+- **Gate revision (2027-01-01, maintainer directive at the phase 1 gate):**
+  the control must also declare `text-transform: uppercase;` and
+  `letter-spacing: 0.06em;` explicitly — mirroring `.th-btn`, which declares
+  both. The browser's form-control UA styles reset `text-transform` and
+  `letter-spacing` on `<button>` (measured on the phase 1 build: the row
+  `th` computes uppercase/0.66px while the button without these
+  declarations computes none/normal, so the label rendered mixed-case);
+  `font: inherit` and `color: inherit` cover the font and color resets,
+  these two need their own. On main the label was a direct child of the
+  `th` and inherited both; the list view's `.th-btn` declares both
+  explicitly. The maintainer required the row-label formatting to match the
+  previous look (same as the list view). Consequence for the geometry risk
+  below: the phase 1 gate measured 11px-shorter rows for labels that
+  stopped wrapping (e.g. "Input cache read") — that was a symptom of the
+  missing uppercase (mixed-case text is narrower), not of the control's
+  height; with the declarations restored the labels wrap as on main and
+  row heights match main.
 - `.compare-row-sort-btn:hover { color: var(--accent); }` and
   `:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }`
   — mirroring `.th-btn` (D3). The old `--surface-3` hover background is
@@ -198,7 +215,10 @@ newly grounded.
 - **[Row-header height drift]** → today's 22px `.compare-sort-btn` box sets
   the header's minimum content height; the new control keeps it via
   `min-height: 22px` (decision 3), so grid geometry is unchanged. Checklist:
-  rows align across columns; compare the grid against main.
+  rows align across columns; compare the grid against main. (Gate revision:
+  the phase 1 measurement against main showed an 11px row-height change for
+  one label class — traced to the missing uppercase declarations and fixed
+  by decision 3's revision; with the fix, row heights match main.)
 - **[Hover background change]** → the tiny button's `--surface-3` hover
   background is dropped in favor of the list view's color-only hover (D3
   "mirroring `.th-btn`"). A deliberate visual change — flagged here for the
@@ -229,3 +249,15 @@ of decision 3 (the tiny button's `--surface-3` hover background drops in
 favor of the list view's color-only hover, mirroring `.th-btn`). The plan is
 locked: the implementation session works the tasks as written and reports any
 deviation at the phase gate.
+
+### Phase 1 gate revision — 2027-01-01
+
+At the phase 1 gate the maintainer reported that the sortable row labels
+rendered mixed-case and required the previous formatting back (same as the
+list view). Cause: the browser's form-control UA styles reset
+`text-transform`/`letter-spacing` on the new whole-header `<button>`; the
+fix (decision 3 revision) declares both explicitly, mirroring `.th-btn`.
+The phase 1 gate's "row-height change" deviation was a symptom of the same
+regression and is resolved by the fix (row heights verified identical to
+main). The corner-glyph resting-color observation (gate deviation 2) remains
+open for the maintainer's decision.
