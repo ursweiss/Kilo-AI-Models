@@ -122,7 +122,7 @@ a twice-failed verification hands off per the restart rule.
 
 ## 3. Sticky-label pixel stability (sub-issue 5) + full verification
 
-- [ ] 3.1 Make the frozen cells pixel-stable (design decision 4): add
+- [x] 3.1 Make the frozen cells pixel-stable (design decision 4): add
   `margin-left: -10px` to `.compare-table` (cancel the left border-spacing
   gap so the sticky label column and corner cell rest at the scrollport's
   left edge = their `left: 0` threshold; sticky rules unchanged), update the
@@ -137,14 +137,14 @@ a twice-failed verification hands off per the restart rule.
   approved at plan review — if it was not, stop and apply the design's
   alternative mechanism instead); drag-reorder, sort symbols and the drop
   seam behave exactly as before.
-- [ ] 3.2 Land phase 3's checklist update in the same commit (design
+- [x] 3.2 Land phase 3's checklist update in the same commit (design
   decision 7): reword the "Compare grid scaffold" scroll clauses — the
   field-label column and corner cell stay pixel-stable (no shift from the
   first scroll pixel), borders never disappear while scrolling — and commit
   3.1–3.2 as **one** conventional commit citing KIL-5. Verify: `git show
   --stat` shows `styles.css` (+ `app.js` comment) + `AGENTS.md` in the same
   commit.
-- [ ] 3.3 Full Tier 2 verification — run the **entire** AGENTS.md manual
+- [x] 3.3 Full Tier 2 verification — run the **entire** AGENTS.md manual
   validation checklist via `python3 serve.py`: list-view items (row count vs
   proxy count, sorting, search, age filter, copy, tooltips incl. "+N" rows,
   min/max-free/paid spot checks), all compare items (scaffold incl. the new
@@ -161,6 +161,25 @@ a twice-failed verification hands off per the restart rule.
   behavior and a non-root container. Hygiene: `node --check app.js` and
   `python3 -m py_compile serve.py` clean; console clean throughout. Verify:
   every checklist item passes; deviations reported in the gate.
+
+**Implementation note (2027-01-01, implementation session).** Tier 2 run via
+headless Chromium 159 over CDP (harness `/tmp/opencode/kil5-verify/`): 3.1
+sticky 12/12, list view 25/25, compare 35/35, file/error states 7/7,
+persistence edges 5/5 — plus `serve.py` 404/405+Allow/port-in-use and the
+502 upstream-outage branch (exercised directly by patching `urlopen`; live
+network isolation is not possible in this environment — user namespaces
+restricted, docker `--network none` cannot bring loopback up), and the docker
+compose smoke test (page + proxy 200, `uid=100(app)`, HEALTHCHECK healthy).
+Observations reported at the gate: (a) the `file://` checklist item's error
+state no longer occurs because the gateway sends `ACAO: *` (KI-1, untasked) —
+file:// renders data and switching works; the error path renders correctly
+when a fetch fails (verified by request interception); (b) focusing any
+element outside a replacement column's search field ends replacement mode
+(documented `focusin` behavior, app.js:1790-1797), so the "keyboard reordering
+inactive while replacing" clause is covered by the keydown early-return
+(app.js:1472) plus that exit; (c) the age-filter `overflow-x` scrollbar only
+appears below a ~397px viewport where the page itself scrolls horizontally —
+pre-existing (verified identical at the base commit), out of scope.
 
 Gate: post the final gate report (full checklist results, docker smoke,
 regression confirmation), wait for maintainer approval — then archive per
