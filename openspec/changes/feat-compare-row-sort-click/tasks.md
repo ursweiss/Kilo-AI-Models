@@ -29,7 +29,7 @@ written, never improvise.
 
 ## 1. Whole-header sort control (design decisions 1–4)
 
-- [ ] 1.1 Rework `compareSortHeadHtml` (app.js ~876) to render the
+- [x] 1.1 Rework `compareSortHeadHtml` (app.js ~876) to render the
   whole-header button control (design decision 1): one
   `<button type="button" class="compare-row-sort-btn"
   data-compare-sort="<field>">` wrapping `<span class="compare-row-label">`
@@ -44,13 +44,13 @@ written, never improvise.
   ascending → descending → none; the "Models" corner cell sorts by name; the
   third click returns the columns to the stored manual order; one row sorts
   at a time; below 2 models no control renders.
-- [ ] 1.2 Confirm the handler and cycle are untouched (design decision 2):
+- [x] 1.2 Confirm the handler and cycle are untouched (design decision 2):
   the `[data-compare-sort]` lookup (app.js ~1677) and `toggleCompareSort`
   (~1166) must not change — the attribute simply moves onto the new control.
   Verify: `git diff` shows no change to those functions; the lifecycle
   behaves exactly as on main — reload restores the sort; Clear all clears;
   drag/arrow reorder clears; selecting a model re-applies.
-- [ ] 1.3 Rewrite the row-sort CSS block (styles.css ~1052–1121) per design
+- [x] 1.3 Rewrite the row-sort CSS block (styles.css ~1052–1121) per design
   decision 3: `.compare-row-sort-btn` (full-width flex, `gap: 6px`,
   `padding: 0`, `background: none`, `border: none`, `font: inherit`,
   `color: inherit`, `text-align: left`, `cursor: pointer`,
@@ -66,7 +66,7 @@ written, never improvise.
   columns, grid geometry identical); the corner cell look is unchanged; the
   sticky field-label column and corner cell stay pixel-stable while
   scrolling.
-- [ ] 1.4 Land the AGENTS.md "Row sorting" checklist item update in the same
+- [x] 1.4 Land the AGENTS.md "Row sorting" checklist item update in the same
   commit (design decision 5): reword to the row-header click target (clicking
   the row name / anywhere on the sortable row header cycles; the symbol is a
   pure indicator; keyboard wording unchanged) and commit 1.1–1.4 as **one**
