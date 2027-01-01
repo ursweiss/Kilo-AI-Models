@@ -26,12 +26,12 @@ is locked — implement as written, never improvise.
 
 ## 1. Widths and dark scrollbars (sub-issues 1–3)
 
-- [ ] 1.1 Raise the list-view container cap to 1600px (design decision 1):
+- [x] 1.1 Raise the list-view container cap to 1600px (design decision 1):
   `.app { max-width: 1600px }` (styles.css:41). Verify: at a viewport wider
   than 1600px the Models view container is 1600px wide and centered (table
   and controls do not stretch beyond it); at ≤ 1600px — including ≤ 1280px —
   the container fills the viewport exactly as before; console clean.
-- [ ] 1.2 Lift the cap while the Compare view is active (design decision 1):
+- [x] 1.2 Lift the cap while the Compare view is active (design decision 1):
   add `body:has(#compare-view:not([hidden])) .app { max-width: none; }`.
   Verify: with Compare active at a wide viewport (e.g. 2560px), the compare
   scrollport spans the full width and more ~280px columns fit before
@@ -42,7 +42,7 @@ is locked — implement as written, never improvise.
   view switcher still renders at the top right of the header; `:has()`
   failure mode check — the cap lift is inert and the grid keeps working if
   the rule does not apply.
-- [ ] 1.3 Add the global dark scrollbar baseline (design decision 3): one
+- [x] 1.3 Add the global dark scrollbar baseline (design decision 3): one
   block near the `:root` variables — `html { scrollbar-color:
   var(--border-strong) transparent; scrollbar-width: thin; }` plus
   `::-webkit-scrollbar { width: 10px; height: 10px }`, transparent track,
@@ -53,7 +53,7 @@ is locked — implement as written, never improvise.
   max-height), `.age-filter-buttons` overflow at ≤ 720px, and the pricing
   tooltip; document per-browser results at the gate (graceful degradation
   acceptable; note any engine that cannot be themed).
-- [ ] 1.4 Land phase 1's checklist update in the same commit (design
+- [x] 1.4 Land phase 1's checklist update in the same commit (design
   decision 7): add the wide-viewport AGENTS.md checklist item (list cap
   1600px centered; compare cap lifted — more columns fit before horizontal
   scrolling at ≥2560px; ≤1280px and 720px unchanged; view switcher still top
