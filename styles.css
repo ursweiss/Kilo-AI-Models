@@ -1049,46 +1049,39 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
   font-weight: 600;
 }
 
-/* Row-sort controls (KIL-3, design decision 7): right-aligned sort symbol
-   on every sortable row header and the "Models" corner cell. The glyph
-   follows the list view's aria-sort + indicator pattern; the buttons are
-   natively keyboard-operable. Dark theme only. */
+/* Row-sort control (KIL-6, design decision 3): one whole-header button per
+   sortable row header and the "Models" corner cell — the list view's .th-btn
+   pattern — so clicking anywhere on the header cycles the sort; the glyph is
+   a pure aria-hidden indicator. The button is natively keyboard-operable.
+   Dark theme only. */
 
-.compare-row-head {
+.compare-row-sort-btn {
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit; /* buttons do not inherit font by default */
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* Keeps the old 22px symbol box's height, so row-header heights — and
+     therefore the grid geometry — are unchanged. */
+  min-height: 22px;
+}
+
+.compare-row-sort-btn:hover { color: var(--accent); }
+
+.compare-row-sort-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .compare-row-label {
   flex: 1;
   min-width: 0;
-}
-
-.compare-sort-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-
-.compare-sort-btn:hover {
-  color: var(--accent);
-  background: var(--surface-3);
-}
-
-.compare-sort-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .compare-sort-indicator {
@@ -1105,10 +1098,10 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
 .compare-table th[aria-sort="ascending"] .compare-sort-indicator::after { content: "▲"; }
 .compare-table th[aria-sort="descending"] .compare-sort-indicator::after { content: "▼"; }
 
-/* The active row's symbol reads as active (accent), like the list view's. */
+/* The active row's control reads as active (accent), like the list view's. */
 
-.compare-table th[aria-sort="ascending"] .compare-sort-btn,
-.compare-table th[aria-sort="descending"] .compare-sort-btn { color: var(--accent); }
+.compare-table th[aria-sort="ascending"] .compare-row-sort-btn,
+.compare-table th[aria-sort="descending"] .compare-row-sort-btn { color: var(--accent); }
 
 /* The corner cell's "Models" label matches the row labels' look. */
 
