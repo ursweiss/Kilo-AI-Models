@@ -24,6 +24,29 @@
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+/* ---- scrollbars: one global dark baseline (design decision 3) ----
+   Covers every scrollable area — the page, .table-wrapper, .compare-wrapper,
+   .compare-listbox, the ≤720px age-filter overflow and the tooltip — with no
+   per-container rules. Standard properties serve Firefox; the ::-webkit-*
+   rules serve WebKit/Chromium (they win where both exist — same palette
+   colors, so engines agree visually). A browser honoring neither keeps its
+   default — fully usable, tolerated variance. Colors: thumb --border-strong
+   (legible on --bg and --surface), transparent track (the background behind
+   shows through), hover --text-muted (the app's interactive lightening). */
+
+html {
+  scrollbar-color: var(--border-strong) transparent; /* thumb track */
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
 * { box-sizing: border-box; }
 
 html, body { margin: 0; padding: 0; }
@@ -38,9 +61,19 @@ body {
 }
 
 .app {
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 24px 20px 32px;
+}
+
+/* Compare workspace: while the Compare view is active the list-view cap is
+   lifted, so the compare scrollport uses the full available width and more
+   ~280 px columns fit before horizontal scrolling (design decision 1). The
+   `hidden` attribute is the app's only view-visibility mechanism, so `:has()`
+   tracks the active view with zero JS. Degradation: an engine without `:has()`
+   keeps the 1600 px cap — the grid still works, just capped. */
+body:has(#compare-view:not([hidden])) .app {
+  max-width: none;
 }
 
 /* ---- header ---- */

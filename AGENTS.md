@@ -337,6 +337,20 @@ Durable architectural decisions live in `docs/adr/` (index:
 - `curl http://127.0.0.1:8765/api/v1/models | jq '.data|length'` matches the
   direct endpoint count; rendered row count equal.
 - App at `http://127.0.0.1:8765`: console clean; status shows "via local proxy".
+- Wide viewports: at a viewport wider than 1600px the Models view container is
+  1600px wide and centered (table and controls stay inside it); with Compare
+  active the cap is lifted — the compare scrollport spans the full width and
+  more ~280px columns fit before horizontal scrolling (e.g. 8 of 8 columns fit
+  at 2560px vs 3 of 8 at 1280px with the same compared models); at ≤1600px —
+  including ≤1280px and the 720px breakpoint — both views render exactly as
+  before; the view switcher still renders at the top right of the header in
+  both views.
+- Dark scrollbars everywhere: every scrollable area — the page, the table
+  wrapper (vertical overflow), the compare wrapper (both axes), the
+  autocomplete listbox, the age-filter overflow (≤720px) and the pricing
+  tooltip — renders a thin dark thumb on a transparent track, never the OS
+  white-on-black default; an engine that cannot apply the styling degrades to
+  a usable default (documented per engine).
 - `file://` mode: friendly error state with instructions; Retry present.
 - Spot checks: `kilo-auto/efficient` (dynamic pricing, "unknown" created,
   red `$`); a `:free` model (green `$`, "$0.00/M"); a model with
