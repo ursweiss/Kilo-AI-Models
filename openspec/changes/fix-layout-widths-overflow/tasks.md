@@ -19,7 +19,10 @@ footprint: `styles.css` (+ a comment-only touch in `app.js` for the sync
 comment, task 3.1) + `AGENTS.md` checklist updates landing in the same
 commits as the behaviors (spec-drift rule). **Phase 2 is flagged risky** —
 per the restart rule it may get its own fresh session; a task that fails
-verification twice stops and hands off instead of retry-looping.
+verification twice stops and hands off instead of retry-looping. Plan
+approved by the maintainer 2027-01-01 (decisions 1–7 confirmed, including
+the three flagged decision points — see design.md "Plan Review"); the plan
+is locked — implement as written, never improvise.
 
 ## 1. Widths and dark scrollbars (sub-issues 1–3)
 

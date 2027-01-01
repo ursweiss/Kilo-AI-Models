@@ -449,3 +449,12 @@ on the branch; archive happens on the branch before the PR (runbook).
 None — the five mechanisms are settled above. The one plan-review decision
 point (flush-left rest look of decision 4 vs the byte-identical alternative)
 is flagged in Risks and in the report, with both mechanisms fully specified.
+
+## Plan Review — Approved 2027-01-01
+
+The maintainer approved the plan — decisions 1–7, including the three
+flagged decision points: the flush-left rest look of decision 4 (the
+recommended margin mechanism, not the byte-identical alternative), the
+full-bleed compare workspace of decision 1, and the few-rows card fill of
+decision 2. The plan is locked: the implementation session works the tasks
+as written and reports any deviation at the phase gate.
