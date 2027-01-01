@@ -90,7 +90,7 @@ approval.
 
 ## 2. Full Tier 2 verification
 
-- [ ] 2.1 Run the **entire** AGENTS.md manual validation checklist via
+- [x] 2.1 Run the **entire** AGENTS.md manual validation checklist via
   `python3 serve.py` — core: the compare row-sorting items (whole-header
   click target, asc → desc → none cycle, keyboard Tab/Enter/Space +
   focus-visible, corner cell sorts by name, below-2 gate) and the
@@ -107,7 +107,7 @@ approval.
   `http://127.0.0.1:8765` with the same proxy behavior and a non-root
   container. Hygiene: `node --check app.js` clean; console clean throughout.
   Verify: every checklist item passes; deviations reported in the gate.
-- [ ] 2.2 `openspec validate feat-compare-row-sort-click --strict` passes
+- [x] 2.2 `openspec validate feat-compare-row-sort-click --strict` passes
   before archiving.
 
 Gate: post the final gate report (full checklist results, docker smoke,
