@@ -57,13 +57,32 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
-  min-height: 100vh;
+  /* Full-viewport-height flex column (design decision 2): the wrappers
+     absorb the height remaining after the chrome and scroll internally,
+     so no magic calc(100vh - …) constants are left to drift and no
+     page-level scrollbar appears when the content fits. At very short
+     viewports the app's automatic minimum keeps the chrome intact and
+     the page scrolls gracefully instead. */
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .app {
   max-width: 1600px;
   margin: 0 auto;
   padding: 24px 20px 32px;
+  /* Definite cross size: as a flex item with auto cross margins, stretch
+     alignment does not apply, so width: auto would resolve to the
+     max-content width (the table's) and overflow the page on wide compares
+     and narrow viewports. width: 100% restores fill-viewport-capped-at-
+     max-width-with-auto-margin-centering (design decision 2's chain). */
+  width: 100%;
+  /* Absorb the viewport; keep the automatic minimum (content = chrome)
+     so the app never shrinks below its chrome (design decision 2). */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Compare workspace: while the Compare view is active the list-view cap is
@@ -328,7 +347,17 @@ body:has(#compare-view:not([hidden])) .app {
 
 .table-wrapper {
   overflow: auto;
-  max-height: calc(100vh - 190px);
+  /* Absorb the remaining viewport height; the 160px floor replaces the old
+     max-height: calc(100vh - 190px) (design decision 2) — at normal
+     viewports the floor never binds, at extreme-short ones it keeps a usable
+     table and the page scrolls instead. The definite-length flex-basis is
+     load-bearing: a percentage basis (the `flex: 1` shorthand's `0%`) is
+     indefinite during intrinsic contribution computation, so the wrapper's
+     full min-content height would propagate into every automatic minimum
+     above it and the page would keep its scrollbar (decision 2's
+     implementation finding). */
+  flex: 1 1 0px;
+  min-height: 160px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -608,6 +637,20 @@ button.chip:focus-visible {
 
 /* ---- compare view ---- */
 
+/* The view sections are flex columns that absorb the height the wrappers
+   leave (design decision 2). They keep their automatic minimums — no
+   min-height: 0 — so the section box always contains its toolbar plus the
+   floored wrapper and the footer, laid out after the section, can never
+   overlap scrolled content. The [hidden] rules below win over the display
+   here (ID + attribute specificity outranks a bare ID). */
+
+#models-view,
+#compare-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 #models-controls[hidden],
 #models-view[hidden],
 #compare-view[hidden] { display: none; }
@@ -629,10 +672,16 @@ button.chip:focus-visible {
 
 .compare-wrapper {
   overflow: auto;
-  /* Full height, not max-height: the absolutely-positioned autocomplete
-     popup lives inside this scroll container, so a content-sized wrapper
-     would clip it (and grow a scrollbar for the hidden popup). */
-  height: calc(100vh - 190px);
+  /* Definite height from the flex chain (design decision 2), not max-height:
+     the absolutely-positioned autocomplete popup lives inside this scroll
+     container, so a content-sized wrapper would clip it (and grow a
+     scrollbar for the hidden popup). The definite-length flex-basis plus the
+     160px floor replace the old height: calc(100vh - 190px); at the floor an
+     open popup extends past the wrapper and is reachable by the wrapper's own
+     scroll — the same behavior class the calc height had at equally short
+     viewports. */
+  flex: 1 1 0px;
+  min-height: 160px;
 }
 
 /* Models as columns, fields as rows. border-collapse: separate with
@@ -1142,5 +1191,4 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
   .age-filter-label { text-align: center; }
   .age-filter-buttons { overflow-x: auto; max-width: 100%; }
   .status-line { text-align: center; }
-  .table-wrapper { max-height: calc(100vh - 160px); }
 }

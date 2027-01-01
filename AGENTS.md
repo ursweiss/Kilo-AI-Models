@@ -351,6 +351,12 @@ Durable architectural decisions live in `docs/adr/` (index:
   tooltip — renders a thin dark thumb on a transparent track, never the OS
   white-on-black default; an engine that cannot apply the styling degrades to
   a usable default (documented per engine).
+- Page-height layout: with content that fits the viewport, no page-level
+  vertical scrollbar in either view; the table and compare wrappers scroll
+  internally when their content overflows; the footer sits at the viewport
+  bottom without overlapping wrapper content; at extreme-short viewports the
+  wrappers keep a usable minimum height (160px) and the page scrolls
+  gracefully instead of collapsing the table.
 - `file://` mode: friendly error state with instructions; Retry present.
 - Spot checks: `kilo-auto/efficient` (dynamic pricing, "unknown" created,
   red `$`); a `:free` model (green `$`, "$0.00/M"); a model with
