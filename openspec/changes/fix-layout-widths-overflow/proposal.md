@@ -49,7 +49,8 @@ open work: KIL-5 is the only open task; nothing to duplicate.
 - **Permanent page scrollbar eliminated** (the risky sub-part — its own
   phase): flexible layout replaces the magic constants — the page becomes a
   flex column in which the table/compare wrappers absorb the remaining height
-  (`min-height: 0` chain) and scroll internally, so with content that fits the
+  (flex column chain with a 160px wrapper floor — mechanism in the change's
+  design decision 2) and scroll internally, so with content that fits the
   viewport no page-level vertical scrollbar appears in either view. The
   compare wrapper keeps a definite height as a scroll container — the
   absolutely-positioned autocomplete popup inside it stays unclipped.

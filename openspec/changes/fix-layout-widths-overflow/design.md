@@ -174,13 +174,13 @@ body {
 }
 
 .table-wrapper {
-  flex: 1;
+  flex: 1 1 0px;              /* definite-length basis — see the finding below */
   min-height: 160px;          /* the floor — replaces max-height: calc(...) */
   /* overflow: auto, border, radius, background unchanged */
 }
 
 .compare-wrapper {
-  flex: 1;
+  flex: 1 1 0px;              /* definite-length basis — see the finding below */
   min-height: 160px;          /* replaces height: calc(100vh - 190px) */
   /* overflow: auto unchanged — definite height from flex, popup stays unclipped */
 }
@@ -204,8 +204,9 @@ Why the chain works:
 - The wrapper's explicit `min-height: 160px` **replaces the automatic content
   minimum** (the hundreds of table rows would otherwise force page scroll
   instead of internal scroll): the wrapper absorbs the remaining height
-  (`flex: 1`), never drops below 160px, and scrolls internally via the
-  unchanged `overflow: auto`. At normal viewports the floor never binds.
+  (`flex: 1 1 0px`), never drops below 160px, and scrolls internally via the
+  unchanged `overflow: auto`. At normal viewports the floor never binds. The
+  definite-length basis is load-bearing — see the implementation finding below.
 - The compare wrapper keeps a **definite height as a scroll container** —
   the KIL-2 constraint for the absolutely-positioned autocomplete popup
   (`styles.css:599-602` comment) — the popup stays inside a tall,
@@ -219,6 +220,33 @@ Why the chain works:
 - `#models-view[hidden]` / `#compare-view[hidden]` (`display: none`,
   ID+attribute specificity) keep winning over the new `display: flex` rules
   — no conflict with the existing hidden rules.
+
+**Implementation finding (2027-01-01, implementation session — verified in
+Chromium 159).** The chain as originally drafted (`flex: 1` on the wrappers)
+does not work. The `flex: 1` shorthand carries a **percentage** flex-basis
+(`0%`), and a percentage basis is indefinite while an ancestor's intrinsic
+size is being computed — so the wrapper contributes its **min-content size**
+(the full table height) to every flex container's automatic minimum above it.
+`.app` then refuses to shrink below its content: measured at a 1080px
+viewport, `.app` was 34896px and the wrapper 34675px, and the page scrolled in
+both views — the exact defect this phase exists to remove. Setting
+`min-height: 0` on the sections or `display: contents` on them does not help
+(the propagation runs through the wrapper's contribution, not only the
+sections' minimums).
+
+The fix is one property per wrapper: a **definite-length** basis (`flex: 1 1
+0px`). The wrapper's contribution becomes 0, clamped by its `min-height:
+160px` floor — the sections' automatic minimums stay small at normal
+viewports (the chain shrinks, wrappers scroll internally, no page scrollbar),
+and at extreme shortness the section's automatic minimum (toolbar + 160px)
+keeps the floored wrapper **inside** the section box, preserving the
+no-footer-overlap guarantee. Verified matrix (synthetic chain, then the real
+app): 1080 / 800 / 600 / 400 / 340px — wrapper = remaining height, internal
+scroll, no page scrollbar, footer at the viewport bottom, zero overlap;
+280 / 250 / 200px — wrapper at the 160px floor, page scrolls gracefully, zero
+overlap (`wrapBottom == sectionBottom == footTop` at every height), in both
+the models-view shape (no toolbar) and the compare-view shape (toolbar in the
+section).
 
 Consequences accepted:
 
@@ -244,6 +272,20 @@ Consequences accepted:
   layout thrash; flex solves it declaratively.
 - **`body { overflow: hidden }`** — clips content at extreme shortness
   instead of degrading to a page scroll.
+- **`min-height: 0` on `.app` and the view sections** (the classic app-shell
+  pattern, added during the implementation finding) — collapses the chain, but
+  it also removes the sections' automatic minimums: below a ~282px viewport
+  height the floored wrapper overflows its section box and paints over the
+  footer, breaking the no-overlap guarantee this design keeps.
+- **`contain: size` on the wrappers** (added during the implementation
+  finding) — also zeroes the contribution and preserves the guarantees, but
+  size containment on `.compare-wrapper` would require re-verifying the
+  compare grid's sticky header/label cells and scroll behavior; the
+  definite-length basis achieves the same with plain flex properties and no
+  containment side effects to re-check.
+- **Leaving `flex: 1` (percentage basis)** (added during the implementation
+  finding) — verified broken: the min-content size propagates through every
+  automatic minimum above the wrapper.
 
 This is the task's flagged risky sub-part: **its own phase**, allowed its own
 fresh session per the restart rule; verification spans several viewport
@@ -406,11 +448,13 @@ this codebase's existing usage (`styles.css:942`).
 
 ## Risks / Trade-offs
 
-- **[Flex min-height propagation subtleties]** (risky phase) → the exact
-  chain is specified above (section minimums keep automatic so the footer can
-  never overlap content; the wrapper's explicit 160px floor replaces the
-  content minimum); verification spans several viewport heights (≥1080,
-  ~800, ~600, ~400px) in both views, with the popup-visibility and
+- **[Flex min-height propagation subtleties]** (risky phase) — resolved
+  during implementation: the propagation came from the wrappers' percentage
+  flex-basis, not from the minimums (see the implementation finding in
+  decision 2). The definite-length basis plus the 160px floor keeps the
+  section minimums automatic so the footer can never overlap content; the
+  verified matrix covers the viewport heights named here (≥1080, ~800, ~600,
+  ~400px and below) in both views, with the popup-visibility and
   footer-overlap checks named in tasks.
 - **[Compare wrapper ~30px shorter than today's calc height]** → the popup
   (≤280px, opening below a field at the wrapper's top) still fits; verified
@@ -458,3 +502,16 @@ recommended margin mechanism, not the byte-identical alternative), the
 full-bleed compare workspace of decision 1, and the few-rows card fill of
 decision 2. The plan is locked: the implementation session works the tasks
 as written and reports any deviation at the phase gate.
+
+## Revision — 2027-01-01 (implementation finding, awaiting re-approval)
+
+The implementation session found that decision 2's chain as drafted
+(`flex: 1` on the wrappers) does not work in Chromium 159: the shorthand's
+percentage flex-basis is indefinite during intrinsic contribution
+computation, so the wrapper's full min-content height propagates into every
+automatic minimum above it and the page keeps its scrollbar (see decision 2's
+implementation finding, with the verified matrix). Revised: the wrappers take
+a definite-length basis (`flex: 1 1 0px`); the rest of the chain — section
+automatic minimums, the 160px floor, the removed constants and media-query
+override — is unchanged, and the spec deltas' observable behavior is
+unchanged. Awaiting the maintainer's re-approval before phase 2 resumes.

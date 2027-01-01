@@ -75,7 +75,8 @@ maintainer approval.
   display: flex; flex-direction: column }`; `#models-view, #compare-view {
   flex: 1; display: flex; flex-direction: column }` (keep automatic
   minimums — no `min-height: 0`); `.table-wrapper` and
-  `.compare-wrapper` each `flex: 1; min-height: 160px` with their existing
+  `.compare-wrapper` each `flex: 1 1 0px; min-height: 160px` (definite-length
+  flex basis — see design decision 2's implementation finding) with their
   `overflow: auto` (remove `max-height: calc(100vh - 190px)` and
   `height: calc(100vh - 190px)`); remove the 720px media query's
   `.table-wrapper { max-height: calc(100vh - 160px) }` override (keep the
@@ -95,6 +96,25 @@ maintainer approval.
   extreme-short viewports degrade to a page scroll) and commit 2.1–2.2 as
   **one** conventional commit citing KIL-5. Verify: `git show --stat` shows
   `styles.css` + `AGENTS.md` in the same commit.
+
+**Implementation note (2027-01-01, implementation session — phase 2 paused
+pending design re-approval).** Tried the chain as drafted (`flex: 1` on the
+wrappers): verified broken in Chromium 159 — the shorthand's percentage
+flex-basis is indefinite during intrinsic contribution computation, so the
+wrappers' full min-content height (482 rows ≈ 34675px) propagates into
+`.app`'s automatic minimum; at a 1080px viewport `.app` measured 34896px and
+the page scrolled in both views (the defect this phase removes).
+`min-height: 0` on the sections and `display: contents` on them do not fix
+it. Root cause and the fix — a definite-length basis, `flex: 1 1 0px`,
+verified at 1080/800/600/400/340/280/250/200px in both view shapes: wrapper =
+remaining height + internal scroll + no page scrollbar at ≥340px; 160px floor
++ graceful page scroll + zero footer overlap at ≤280px — are recorded in
+design decision 2 ("Implementation finding"); design.md, task 2.1 and the
+proposal were revised accordingly. Next: maintainer re-approval of the revised
+decision 2, then apply the chain and run this task's verification (the CDP
+harness at /tmp/opencode/kil5-verify/phase2.mjs already encodes the check
+matrix). `styles.css` was reverted to the committed phase-1 state — no
+phase-2 code in the tree.
 
 Gate: post the phase 2 gate report (viewport-height matrix results, popup
 check, floor behavior, the few-rows fill and footer-anchor observations),
