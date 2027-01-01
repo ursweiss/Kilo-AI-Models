@@ -95,7 +95,7 @@ revisions in separate `docs(openspec)` commits.
 Integration checks only — the implementation phase landed its own docs and
 per-task verification.
 
-- [ ] 2.1 Run the affected manual-checklist items via `python3 serve.py`
+- [x] 2.1 Run the affected manual-checklist items via `python3 serve.py`
   (Tier 1): the reworded "Compare grid scaffold" item; "Column replacement"
   (replace-in-place, cancel, the lone empty column stays); "Comparison
   persistence" (reload restores columns in saved order; unknown ids dropped
@@ -105,7 +105,7 @@ per-task verification.
   `file://` mode still opens with a friendly error state and the compare
   view still switches and renders there. Verify: every item passes; console
   clean.
-- [ ] 2.2 Regression: re-run the full existing compare checklist set —
+- [x] 2.2 Regression: re-run the full existing compare checklist set —
   `+`/`×`/Clear all, empty-column removal guard, header remove, autocomplete
   (open/filter/keyboard/mouse/Escape), column reordering (drag + keyboard +
   drop seam), row sorting (cycle, single active sort, re-apply on add),
