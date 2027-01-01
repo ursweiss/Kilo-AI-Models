@@ -74,7 +74,7 @@ written, never improvise.
   `--no-verify`). Verify: `git show --stat` shows `app.js` + `styles.css` +
   `AGENTS.md` in the same commit; the item maps to the `model-comparison`
   delta scenarios.
-- [ ] 1.5 Gate revision (maintainer directive, 2027-01-01): declare
+- [x] 1.5 Gate revision (maintainer directive, 2027-01-01): declare
   `text-transform: uppercase` and `letter-spacing: 0.06em` explicitly on
   `.compare-row-sort-btn` (styles.css), mirroring `.th-btn` — the
   form-control UA styles reset both on `<button>`, so the row labels
