@@ -514,4 +514,9 @@ implementation finding, with the verified matrix). Revised: the wrappers take
 a definite-length basis (`flex: 1 1 0px`); the rest of the chain — section
 automatic minimums, the 160px floor, the removed constants and media-query
 override — is unchanged, and the spec deltas' observable behavior is
-unchanged. Awaiting the maintainer's re-approval before phase 2 resumes.
+unchanged. Re-approved by the maintainer 2027-01-01 ("just fix it using a
+clean solution. approved") and applied in the phase-2 commit; one further
+implementation detail was verified while applying it — `.app` needed
+`width: 100%` (as a flex item with auto cross margins, stretch alignment does
+not apply and `width: auto` resolved to the max-content width), recorded in
+the phase-2 commit's comment and in tasks.md's implementation note.

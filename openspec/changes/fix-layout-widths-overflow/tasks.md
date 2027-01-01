@@ -69,7 +69,7 @@ maintainer approval.
 
 ## 2. Page-height layout fix (sub-issue 4) — RISKY
 
-- [ ] 2.1 Replace the magic wrapper heights with the flex column chain
+- [x] 2.1 Replace the magic wrapper heights with the flex column chain
   (design decision 2, flagged risky): `body { height: 100vh; display: flex;
   flex-direction: column }` (replacing `min-height: 100vh`); `.app { flex: 1;
   display: flex; flex-direction: column }`; `#models-view, #compare-view {
@@ -90,31 +90,29 @@ maintainer approval.
   (~400px) the wrappers stay at the 160px floor and the page scrolls
   gracefully instead of collapsing the table; at the 720px breakpoint the
   layout holds; `python3 serve.py` console clean.
-- [ ] 2.2 Land phase 2's checklist update in the same commit (design
+- [x] 2.2 Land phase 2's checklist update in the same commit (design
   decision 7): add the page-height checklist item (no page-level vertical
   scrollbar when content fits, either view; wrappers scroll internally;
   extreme-short viewports degrade to a page scroll) and commit 2.1–2.2 as
   **one** conventional commit citing KIL-5. Verify: `git show --stat` shows
   `styles.css` + `AGENTS.md` in the same commit.
 
-**Implementation note (2027-01-01, implementation session — phase 2 paused
-pending design re-approval).** Tried the chain as drafted (`flex: 1` on the
-wrappers): verified broken in Chromium 159 — the shorthand's percentage
-flex-basis is indefinite during intrinsic contribution computation, so the
-wrappers' full min-content height (482 rows ≈ 34675px) propagates into
-`.app`'s automatic minimum; at a 1080px viewport `.app` measured 34896px and
-the page scrolled in both views (the defect this phase removes).
-`min-height: 0` on the sections and `display: contents` on them do not fix
-it. Root cause and the fix — a definite-length basis, `flex: 1 1 0px`,
-verified at 1080/800/600/400/340/280/250/200px in both view shapes: wrapper =
-remaining height + internal scroll + no page scrollbar at ≥340px; 160px floor
-+ graceful page scroll + zero footer overlap at ≤280px — are recorded in
-design decision 2 ("Implementation finding"); design.md, task 2.1 and the
-proposal were revised accordingly. Next: maintainer re-approval of the revised
-decision 2, then apply the chain and run this task's verification (the CDP
-harness at /tmp/opencode/kil5-verify/phase2.mjs already encodes the check
-matrix). `styles.css` was reverted to the committed phase-1 state — no
-phase-2 code in the tree.
+**Implementation note (2027-01-01, implementation session).** The chain as
+originally drafted (`flex: 1` on the wrappers) was verified broken in Chromium
+159 — the shorthand's percentage flex-basis is indefinite during intrinsic
+contribution computation, so the wrappers' full min-content height (482 rows
+≈ 34675px) propagated into `.app`'s automatic minimum and the page kept its
+scrollbar; `min-height: 0` on the sections and `display: contents` did not
+fix it. Design decision 2 was revised accordingly (implementation finding +
+verified matrix, docs commit `5c6bfb5`) and re-approved by the maintainer.
+Applied as revised: wrappers `flex: 1 1 0px; min-height: 160px`, plus
+`width: 100%` on `.app` (as a flex item with auto cross margins, stretch
+alignment does not apply and width: auto resolved to the max-content width —
+the cause of the page-level horizontal overflow seen on wide compares and at
+720px). Verified 34/34 (viewport-height matrix 1080/800/600 in both views,
+popup fully visible in the first and last compared columns, 160px floor +
+graceful page scroll at 340px, 720px breakpoint, few-rows fill, phase-1 cap
+regression, console clean). Committed with task 2.2's checklist item.
 
 Gate: post the phase 2 gate report (viewport-height matrix results, popup
 check, floor behavior, the few-rows fill and footer-anchor observations),
