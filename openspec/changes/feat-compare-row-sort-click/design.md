@@ -259,5 +259,7 @@ list view). Cause: the browser's form-control UA styles reset
 fix (decision 3 revision) declares both explicitly, mirroring `.th-btn`.
 The phase 1 gate's "row-height change" deviation was a symptom of the same
 regression and is resolved by the fix (row heights verified identical to
-main). The corner-glyph resting-color observation (gate deviation 2) remains
-open for the maintainer's decision.
+main). The corner-glyph resting-color observation (gate deviation 2) was
+closed at the gate: the maintainer reviewed the rendered result and accepted
+it as-is (2027-01-01 — "it looks correct now"); no revision, the resting
+glyph-color difference stays.
