@@ -695,6 +695,12 @@ button.chip:focus-visible {
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 10px 0;
+  /* Cancel the table's left border-spacing gap: the sticky label column and
+     corner cell then rest exactly at the scrollport's left edge, so their
+     left: 0 sticky threshold is pixel-stable from the first scroll pixel
+     (design decision 4). Three values stay synced — border-spacing above,
+     COL_GAP in app.js and this margin; change one, change all three. */
+  margin-left: -10px;
   font-size: 13px;
 }
 
