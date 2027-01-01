@@ -1065,6 +1065,10 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
   border: none;
   font: inherit; /* buttons do not inherit font by default */
   color: inherit;
+  /* The form-control UA styles reset these two on <button> too — .th-btn
+     declares both explicitly for the same reason (KIL-6 gate revision). */
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   text-align: left;
   cursor: pointer;
   /* Keeps the old 22px symbol box's height, so row-header heights — and
