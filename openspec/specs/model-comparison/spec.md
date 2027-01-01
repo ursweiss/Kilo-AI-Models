@@ -523,11 +523,11 @@ dynamic `-1` price) SHALL never be marked.
 
 With at least two models compared, each colored row's header plus the grid
 header (corner cell labeled "Models", sorting by name) SHALL carry a
-right-aligned sort symbol; clicking the active row's symbol cycles it
-through ascending → descending → none, and only one row is sortable at a
-time. Ascending SHALL put green (best) first, descending red (worst) first;
-ties break by model name ascending. The sort reorders the visible columns
-only — the stored column order remains the manual order.
+right-aligned sort symbol. Clicking the active row's header cycles the
+sort through ascending → descending → none; only one row is sortable at
+a time. Ascending SHALL put green (best) first, descending red (worst)
+first; ties break by model name ascending. The sort reorders the visible
+columns only — the stored column order remains the manual order.
 
 #### Scenario: Sortable rows
 
@@ -536,26 +536,33 @@ only — the stored column order remains the manual order.
   Context, Created and Expires rows and the grid header each show a sort
   symbol, while the Description and modality rows show none
 
+#### Scenario: Whole-header click target
+
+- **WHEN** the user clicks anywhere on a sortable row header — the row name,
+  the empty space beside it, or the sort symbol —
+- **THEN** the sort activates, or cycles when the row is the active sort:
+  the whole header is one button control and the sort symbol is a pure
+  display element, never a separate control
+
 #### Scenario: Models header sorts by name
 
-- **WHEN** the user activates the grid header's sort symbol (corner cell
-  labeled "Models")
+- **WHEN** the user clicks the grid header (corner cell labeled "Models")
 - **THEN** the columns reorder by model name, ascending putting the
   alphabetically first name first
 
 #### Scenario: Direction cycle
 
-- **WHEN** the user clicks the active row's sort symbol again
+- **WHEN** the user clicks the active row's header again
 - **THEN** the row cycles ascending → descending → none: the columns
   re-sort ascending, then descending, and the third click returns them to
   the stored manual order
 
 #### Scenario: Single active sort
 
-- **WHEN** the user activates a different row's sort while another sort is
+- **WHEN** the user clicks a different row's header while another sort is
   active
-- **THEN** the previous row's symbol returns to its inactive state and only
-  the newly activated row sorts
+- **THEN** the previous row's symbol returns to its inactive state and
+  only the newly activated row sorts
 
 #### Scenario: Ascending puts best first
 
@@ -594,21 +601,22 @@ only — the stored column order remains the manual order.
 #### Scenario: No sort symbols below two models
 
 - **WHEN** zero or one model is compared
-- **THEN** no sort symbol renders and the grid behaves exactly as before
+- **THEN** no sort symbol renders, no row header acts as a sort control
+  and the grid behaves exactly as before
 
 ### Requirement: Sort controls and lifecycle
 
-Cycling the active row's sort symbol to its none state SHALL clear the
-sort. Clearing the comparison (Clear all) SHALL clear the sort. A manual
-reorder — dragging a grip, or moving a focused column with the arrow keys —
-while a sort is active SHALL clear the sort and reorder manually. Selecting
-a model while a sort is active SHALL re-apply the sort as soon as the model
-joins the comparison.
+Cycling the active row's sort to its none state by clicking its header
+SHALL clear the sort. Clearing the comparison (Clear all) SHALL clear the
+sort. A manual reorder — dragging a grip, or moving a focused column with
+the arrow keys — while a sort is active SHALL clear the sort and reorder
+manually. Selecting a model while a sort is active SHALL re-apply the sort
+as soon as the model joins the comparison.
 
 #### Scenario: Cycling to none clears the sort
 
-- **WHEN** a sort is active and the user clicks the active row's sort
-  symbol until it reaches its none state
+- **WHEN** a sort is active and the user clicks the active row's header
+  until the sort reaches its none state
 - **THEN** the sort clears, the columns return to the stored manual order
   and no row shows an active direction
 
