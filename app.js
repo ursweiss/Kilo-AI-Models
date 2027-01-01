@@ -128,7 +128,9 @@
   var LABEL_COL_WIDTH = 160;
   var MODEL_COL_WIDTH = 280; // the ~280 px cap — widened so names breathe
   var ADD_COL_WIDTH = 44;
-  var COL_GAP = 10; // must match border-spacing in styles.css
+  var COL_GAP = 10; // must match border-spacing and the negative margin-left
+                    // on .compare-table in styles.css — three synced values
+                    // (design decision 4): change one, change all three
   var compareStored = loadCompareState();
   var compareIds = compareStored.ids;
   var compareSort = compareStored.sort || null;

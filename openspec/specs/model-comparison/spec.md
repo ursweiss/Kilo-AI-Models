@@ -52,11 +52,12 @@ persist across reloads (maintainer gate decision, 2026-12-31).
 ### Requirement: Aligned comparison grid
 
 The Compare view SHALL render compared models as columns and fields as rows,
-with every row aligned across all columns. Field labels SHALL appear once in
-a frozen (sticky) left column, and model names SHALL sit in a frozen (sticky)
-top header row — each header carrying the model name, free/paid indicator,
-id and a `×` remove control. The top-left corner cell SHALL be fixed on both
-scroll axes.
+every row aligned across all columns. Field labels SHALL appear once in a
+frozen (sticky) left column; model names in a frozen (sticky) top header row
+carrying name, free/paid indicator, id and a `×` remove control. The top-left
+corner cell SHALL be fixed on both scroll axes. Frozen cells SHALL stay
+pixel-stable during scrolling and cell borders SHALL never disappear while
+scrolling.
 
 #### Scenario: Field labels sticky on horizontal scroll
 
@@ -73,6 +74,18 @@ scroll axes.
 
 - **WHEN** the user scrolls horizontally and vertically
 - **THEN** the top-left corner cell stays visible
+
+#### Scenario: Frozen cells pixel-stable during horizontal scroll
+
+- **WHEN** the user scrolls the grid horizontally from rest
+- **THEN** the field-label column and the corner cell stay pixel-stable —
+  they hold their position from the first scroll pixel and never slide
+
+#### Scenario: Borders survive scrolling
+
+- **WHEN** the user scrolls the grid in either direction
+- **THEN** cell borders do not disappear — the frozen cells and the
+  scrolled-past cells keep their borders
 
 #### Scenario: Rows aligned across columns
 
@@ -102,6 +115,15 @@ limit on the number of columns.
 - **WHEN** more models are compared than fit on screen
 - **THEN** the grid scrolls horizontally to reach them, with no cap on the
   number of columns
+
+#### Scenario: Wide viewports fit more columns
+
+- **WHEN** the viewport is wide enough for the Compare view's container to
+  span the full width (e.g. 2560 px or wider)
+- **THEN** the grid's available width extends to that full width and more
+  model columns fit before horizontal scrolling; columns stay at most ~280 px
+  and viewports of 1280 px or below — including the 720 px breakpoint —
+  render unchanged
 
 ### Requirement: Empty columns, add and clear controls
 

@@ -24,6 +24,29 @@
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+/* ---- scrollbars: one global dark baseline (design decision 3) ----
+   Covers every scrollable area — the page, .table-wrapper, .compare-wrapper,
+   .compare-listbox, the ≤720px age-filter overflow and the tooltip — with no
+   per-container rules. Standard properties serve Firefox; the ::-webkit-*
+   rules serve WebKit/Chromium (they win where both exist — same palette
+   colors, so engines agree visually). A browser honoring neither keeps its
+   default — fully usable, tolerated variance. Colors: thumb --border-strong
+   (legible on --bg and --surface), transparent track (the background behind
+   shows through), hover --text-muted (the app's interactive lightening). */
+
+html {
+  scrollbar-color: var(--border-strong) transparent; /* thumb track */
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
 * { box-sizing: border-box; }
 
 html, body { margin: 0; padding: 0; }
@@ -34,13 +57,42 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
-  min-height: 100vh;
+  /* Full-viewport-height flex column (design decision 2): the wrappers
+     absorb the height remaining after the chrome and scroll internally,
+     so no magic calc(100vh - …) constants are left to drift and no
+     page-level scrollbar appears when the content fits. At very short
+     viewports the app's automatic minimum keeps the chrome intact and
+     the page scrolls gracefully instead. */
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .app {
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 24px 20px 32px;
+  /* Definite cross size: as a flex item with auto cross margins, stretch
+     alignment does not apply, so width: auto would resolve to the
+     max-content width (the table's) and overflow the page on wide compares
+     and narrow viewports. width: 100% restores fill-viewport-capped-at-
+     max-width-with-auto-margin-centering (design decision 2's chain). */
+  width: 100%;
+  /* Absorb the viewport; keep the automatic minimum (content = chrome)
+     so the app never shrinks below its chrome (design decision 2). */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Compare workspace: while the Compare view is active the list-view cap is
+   lifted, so the compare scrollport uses the full available width and more
+   ~280 px columns fit before horizontal scrolling (design decision 1). The
+   `hidden` attribute is the app's only view-visibility mechanism, so `:has()`
+   tracks the active view with zero JS. Degradation: an engine without `:has()`
+   keeps the 1600 px cap — the grid still works, just capped. */
+body:has(#compare-view:not([hidden])) .app {
+  max-width: none;
 }
 
 /* ---- header ---- */
@@ -295,7 +347,17 @@ body {
 
 .table-wrapper {
   overflow: auto;
-  max-height: calc(100vh - 190px);
+  /* Absorb the remaining viewport height; the 160px floor replaces the old
+     max-height: calc(100vh - 190px) (design decision 2) — at normal
+     viewports the floor never binds, at extreme-short ones it keeps a usable
+     table and the page scrolls instead. The definite-length flex-basis is
+     load-bearing: a percentage basis (the `flex: 1` shorthand's `0%`) is
+     indefinite during intrinsic contribution computation, so the wrapper's
+     full min-content height would propagate into every automatic minimum
+     above it and the page would keep its scrollbar (decision 2's
+     implementation finding). */
+  flex: 1 1 0px;
+  min-height: 160px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -575,6 +637,20 @@ button.chip:focus-visible {
 
 /* ---- compare view ---- */
 
+/* The view sections are flex columns that absorb the height the wrappers
+   leave (design decision 2). They keep their automatic minimums — no
+   min-height: 0 — so the section box always contains its toolbar plus the
+   floored wrapper and the footer, laid out after the section, can never
+   overlap scrolled content. The [hidden] rules below win over the display
+   here (ID + attribute specificity outranks a bare ID). */
+
+#models-view,
+#compare-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 #models-controls[hidden],
 #models-view[hidden],
 #compare-view[hidden] { display: none; }
@@ -596,10 +672,16 @@ button.chip:focus-visible {
 
 .compare-wrapper {
   overflow: auto;
-  /* Full height, not max-height: the absolutely-positioned autocomplete
-     popup lives inside this scroll container, so a content-sized wrapper
-     would clip it (and grow a scrollbar for the hidden popup). */
-  height: calc(100vh - 190px);
+  /* Definite height from the flex chain (design decision 2), not max-height:
+     the absolutely-positioned autocomplete popup lives inside this scroll
+     container, so a content-sized wrapper would clip it (and grow a
+     scrollbar for the hidden popup). The definite-length flex-basis plus the
+     160px floor replace the old height: calc(100vh - 190px); at the floor an
+     open popup extends past the wrapper and is reachable by the wrapper's own
+     scroll — the same behavior class the calc height had at equally short
+     viewports. */
+  flex: 1 1 0px;
+  min-height: 160px;
 }
 
 /* Models as columns, fields as rows. border-collapse: separate with
@@ -613,6 +695,12 @@ button.chip:focus-visible {
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 10px 0;
+  /* Cancel the table's left border-spacing gap: the sticky label column and
+     corner cell then rest exactly at the scrollport's left edge, so their
+     left: 0 sticky threshold is pixel-stable from the first scroll pixel
+     (design decision 4). Three values stay synced — border-spacing above,
+     COL_GAP in app.js and this margin; change one, change all three. */
+  margin-left: -10px;
   font-size: 13px;
 }
 
@@ -1109,5 +1197,4 @@ body.compare-dragging .compare-grip { cursor: grabbing; }
   .age-filter-label { text-align: center; }
   .age-filter-buttons { overflow-x: auto; max-width: 100%; }
   .status-line { text-align: center; }
-  .table-wrapper { max-height: calc(100vh - 160px); }
 }
