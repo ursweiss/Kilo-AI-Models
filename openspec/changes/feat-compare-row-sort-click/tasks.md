@@ -22,7 +22,10 @@ deviation at the gate, never improvise). Expected file footprint: `app.js` +
 behavior — spec-drift rule). **No phase is flagged risky** — the change
 touches one render function, one CSS block and one checklist item; no
 pointer-drag, storage or lifecycle code. A task that fails verification twice
-stops and hands off per the restart rule.
+stops and hands off per the restart rule. Plan approved by the maintainer
+2027-01-01 (decisions 1–6 confirmed, including the flagged hover-background
+change — see design.md "Plan Review"); the plan is locked — implement as
+written, never improvise.
 
 ## 1. Whole-header sort control (design decisions 1–4)
 

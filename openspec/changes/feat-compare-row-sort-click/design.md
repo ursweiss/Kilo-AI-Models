@@ -219,3 +219,13 @@ newly grounded.
 None — no storage, no data-shape change. Rollback = revert the commit; the
 stored `sort` value (`{field, dir}` in `kilo-models-compare:v1`) is untouched
 by this change and a rollback reads it exactly as today.
+
+## Plan Review — Approved 2027-01-01
+
+The maintainer approved the plan — decisions 1–6, including the approved
+D1–D3 (whole-header click target, the 3-state asc → desc → none cycle kept,
+native `<button>` for keyboard a11y) and the flagged hover-background change
+of decision 3 (the tiny button's `--surface-3` hover background drops in
+favor of the list view's color-only hover, mirroring `.th-btn`). The plan is
+locked: the implementation session works the tasks as written and reports any
+deviation at the phase gate.
